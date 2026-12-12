@@ -1,0 +1,37 @@
+import apiClient from './client';
+import { type Platform } from './brief';
+import { type Page } from './pagination';
+
+export type Post = {
+  id: number;
+  user_id: number;
+  brief_id: number;
+  platform: Platform;
+  variations: string[];
+  created_at: string;
+}
+
+export type PostPayload = {
+  brief_id: number;
+  platform: Platform;
+  text: string;
+}
+
+export async function createPost(payload: PostPayload): Promise<Post> {
+  const res = await apiClient.post<{ post: Post }>('/posts', payload);
+  return res.data.post;
+}
+
+export async function getPosts(params: { limit?: number; offset?: number; platform?: Platform } = {}): Promise<Page<Post>> {
+  const res = await apiClient.get<{ posts: Post[]; total: number; has_more: boolean }>('/posts', { params });
+  return { items: res.data.posts, total: res.data.total, hasMore: res.data.has_more };
+}
+
+export async function deletePost(postId: number): Promise<void> {
+  await apiClient.delete(`/posts/${postId}`);
+}
+
+export async function generatePosts(payload: { brief_id: number; platform: Platform; idea: string }): Promise<string[]> {
+  const res = await apiClient.post<{ variations: string[] }>('/posts/generate', payload);
+  return res.data.variations;
+}

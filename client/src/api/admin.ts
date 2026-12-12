@@ -1,0 +1,53 @@
+import apiClient from './client';
+import { type Page } from './pagination';
+
+export type AdminUser = {
+  id: number;
+  name: string;
+  email: string;
+  role: 'user' | 'admin';
+  posts_generated: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AdminStats = {
+  total_users: number;
+  total_posts: number;
+  total_scheduled: number;
+  total_published: number;
+  activity: { date: string; count: number }[];
+};
+
+export async function fetchAdminStats(): Promise<AdminStats> {
+  const res = await apiClient.get<AdminStats>('/admin/stats');
+  return res.data;
+}
+
+// q searches name and email on the server.
+export async function fetchAdminUsers(params: { q?: string; limit?: number; offset?: number } = {}): Promise<Page<AdminUser>> {
+  const res = await apiClient.get<{ users: AdminUser[]; total: number; has_more: boolean }>('/admin/users', { params });
+  return { items: res.data.users, total: res.data.total, hasMore: res.data.has_more };
+}
+
+export async function adminCreateUser(data: {
+  name: string;
+  email: string;
+  password: string;
+  role: 'user' | 'admin';
+}): Promise<AdminUser> {
+  const res = await apiClient.post<{ user: AdminUser }>('/admin/users', data);
+  return res.data.user;
+}
+
+export async function adminUpdateUser(
+  id: number,
+  data: { name?: string; email?: string; role?: 'user' | 'admin'; password?: string },
+): Promise<AdminUser> {
+  const res = await apiClient.patch<{ user: AdminUser }>(`/admin/users/${id}`, data);
+  return res.data.user;
+}
+
+export async function adminDeleteUser(id: number): Promise<void> {
+  await apiClient.delete(`/admin/users/${id}`);
+}

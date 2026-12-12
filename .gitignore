@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Build output
+client/dist/
+server/dist/
+
+# Environment — never commit real secrets
+.env
+server/.env
+client/.env
+# .env.test contains only test-DB credentials — commit as a template reminder,
+# but you may choose to gitignore it if the test DB URL is sensitive.
+# server/.env.test
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/settings.json
+.idea/
+
+# Logs
+*.log
+npm-debug.log*

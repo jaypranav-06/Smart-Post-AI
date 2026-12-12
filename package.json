@@ -1,0 +1,24 @@
+{
+  "name": "smartpost",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SmartPost monorepo \u2014 BSc Final Year Project",
+  "scripts": {
+    "dev:client": "npm run dev --prefix client",
+    "dev:server": "npm run dev --prefix server",
+    "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
+    "build:client": "npm run build --prefix client",
+    "build:server": "npm run build --prefix server",
+    "build": "npm run build:client && npm run build:server",
+    "lint:client": "npm run lint --prefix client",
+    "lint:server": "npm run lint --prefix server",
+    "lint": "npm run lint:client && npm run lint:server",
+    "install:all": "npm install --prefix client && npm install --prefix server",
+    "test:server": "npm test --prefix server",
+    "e2e": "node e2e/run.mjs",
+    "api:check": "node e2e/api-sweep.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
