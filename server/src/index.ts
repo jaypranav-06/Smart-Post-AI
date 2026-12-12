@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -9,7 +10,7 @@ import publishLogRoutes from './routes/publishLog';
 import adminRoutes from './routes/admin';
 import { checkDatabase } from './health';
 import { errorHandler } from './middleware/errorHandler';
-import { startScheduler } from './services/schedulerService';
+import { processDuePosts, startScheduler } from './services/schedulerService';
 
 dotenv.config();
 
@@ -46,6 +47,26 @@ app.get('/health', async (_req, res) => {
   }
 });
 
+// One scheduler pass, triggered from outside. On Vercel the process does not stay alive between requests, so the
+// in-process timer cannot run; an external cron service calls this every minute instead, sending
+// "Authorization: Bearer <CRON_SECRET>". Without CRON_SECRET set the endpoint is disabled.
+function hasCronSecret(header: string | undefined): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || !header) return false;
+  const expected = Buffer.from(`Bearer ${secret}`);
+  const given = Buffer.from(header);
+  return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+}
+
+app.get('/api/cron/publish', async (req, res) => {
+  if (!hasCronSecret(req.headers.authorization)) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+  await processDuePosts();
+  res.json({ status: 'ok' });
+});
+
 // Anything that matched no route: JSON like every other response, not Express's HTML page.
 app.use((_req, res) => {
   res.status(404).json({ error: 'Not found' });
@@ -54,7 +75,8 @@ app.use((_req, res) => {
 // errorHandler must be the last middleware registered so it catches errors from all routes
 app.use(errorHandler);
 
-if (process.env.NODE_ENV !== 'test') {
+// On Vercel the app is exported to the serverless function in api/index.js instead of listening on a port.
+if (process.env.NODE_ENV !== 'test' && !process.env.VERCEL) {
   app.listen(PORT, () => {
     console.log(`SmartPost API running on http://localhost:${PORT}`);
     startScheduler();
