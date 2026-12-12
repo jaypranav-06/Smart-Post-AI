@@ -36,7 +36,8 @@ const config: { [key: string]: Knex.Config } = {
     client: 'pg',
     connection: {
       connectionString: process.env.DATABASE_URL,
-      ssl: { rejectUnauthorized: false },
+      // Set DATABASE_SSL=false for hosts whose private network connection does not use SSL.
+      ssl: process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
     },
     migrations: {
       directory: path.resolve(__dirname, '../../migrations'),
