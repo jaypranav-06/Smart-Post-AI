@@ -4,13 +4,13 @@ import path from 'path';
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
-// Tolerate the usual copy-paste slips in a hosting dashboard: surrounding whitespace or quotes, or the whole
-// "NAME=value" line pasted as the value. Otherwise the driver cannot find a host and fails with ENOTFOUND.
-function cleanConnectionString(value: string | undefined): string | undefined {
+// Tolerate the usual copy-paste slips in a hosting dashboard: surrounding whitespace or quotes, the whole
+// "NAME=value" line, or a full `psql '...'` command pasted as the value. Whatever surrounds it, the
+// postgres:// or postgresql:// URL inside is used; without one the value is passed through unchanged.
+export function cleanConnectionString(value: string | undefined): string | undefined {
   if (!value) return value;
-  let v = value.trim().replace(/^[A-Z_]+=/, '').trim();
-  v = v.replace(/^['"]+|['"]+$/g, '').trim();
-  return v;
+  const match = value.match(/postgres(?:ql)?:\/\/[^\s'"]+/);
+  return match ? match[0] : value.trim();
 }
 
 const databaseUrl = cleanConnectionString(process.env.DATABASE_URL);
