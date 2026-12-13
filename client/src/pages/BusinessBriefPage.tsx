@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { createBrief, getBriefs, updateBrief, deleteBrief, type BusinessBrief, type BriefPayload, type Platform, type PreferredTone } from '../api/brief';
 import { useAuth } from '../context/AuthContext';
 import PageShell from '../components/layout/PageShell';
+import { apiErrorMessage } from '../lib/apiError';
 import Icon from '../components/ui/Icon';
 
 const INDUSTRIES = [
@@ -161,8 +162,7 @@ export default function BusinessBriefPage() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err: unknown) {
       const msg =
-        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
-        'Something went wrong. Please try again.';
+        apiErrorMessage(err, 'Something went wrong. Please try again.');
       setError(msg);
     } finally {
       setIsSubmitting(false);

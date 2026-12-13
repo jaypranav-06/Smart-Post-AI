@@ -4,6 +4,7 @@ import { getBriefs, type BusinessBrief, type Platform } from '../api/brief';
 import { createPost, deletePost, generatePosts, type Post } from '../api/posts';
 import { schedulePost } from '../api/schedule';
 import PageShell from '../components/layout/PageShell';
+import { apiErrorMessage } from '../lib/apiError';
 import Icon from '../components/ui/Icon';
 
 const PLATFORM_OPTIONS: { value: Platform; label: string; desc: string; max: number }[] = [
@@ -16,9 +17,6 @@ function getLocalMinDateTime(): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
-
-const errorOf = (err: unknown, fallback: string) =>
-  (err as { response?: { data?: { error?: string } } })?.response?.data?.error || fallback;
 
 export default function CreatePostPage() {
   const navigate = useNavigate();
@@ -69,7 +67,7 @@ export default function CreatePostPage() {
     try {
       setOptions(await generatePosts({ brief_id: brief.id, platform, idea: text.trim() }));
     } catch (err: unknown) {
-      setError(errorOf(err, 'Could not generate captions. Please try again.'));
+      setError(apiErrorMessage(err, 'Could not generate captions. Please try again.'));
     } finally {
       setGenerating(false);
     }
@@ -90,7 +88,7 @@ export default function CreatePostPage() {
       setSaved(post);
       setText('');
     } catch (err: unknown) {
-      setError(errorOf(err, 'Could not save the post. Please try again.'));
+      setError(apiErrorMessage(err, 'Could not save the post. Please try again.'));
     } finally {
       setSaving(false);
     }
@@ -124,7 +122,7 @@ export default function CreatePostPage() {
       await schedulePost({ post_id: saved.id, platform: saved.platform, variation_index: 0, scheduled_at: when.toISOString() });
       setScheduled(true);
     } catch (err: unknown) {
-      const raw = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      const raw = apiErrorMessage(err, '');
       // Never surface raw backend field names (e.g. "scheduled_at must be ...") to users.
       setScheduleError(raw && /scheduled_at/.test(raw) ? 'Please choose a time in the future.' : raw || 'Failed to schedule post. Please try again.');
     } finally {

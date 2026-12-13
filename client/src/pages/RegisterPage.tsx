@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { registerUser } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
 import AuthLayout from '../components/layout/AuthLayout';
+import { apiErrorMessage } from '../lib/apiError';
 import Icon from '../components/ui/Icon';
 import { inputCls, labelCls, linkCls, primaryBtn } from '../components/ui/styles';
 
@@ -47,8 +48,7 @@ export default function RegisterPage() {
       navigate('/dashboard');
     } catch (err: unknown) {
       const msg =
-        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
-        'Registration failed. Please try a different email.';
+        apiErrorMessage(err, 'Registration failed. Please try a different email.');
       setError(msg);
     } finally {
       setIsSubmitting(false);

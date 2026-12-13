@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { loginUser, forgotPassword } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
 import AuthLayout from '../components/layout/AuthLayout';
+import { apiErrorMessage } from '../lib/apiError';
 import Icon from '../components/ui/Icon';
 import { inputCls, labelCls, linkCls, primaryBtn } from '../components/ui/styles';
 
@@ -42,8 +43,7 @@ export default function LoginPage() {
       navigate('/dashboard');
     } catch (err: unknown) {
       const msg =
-        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
-        'Sorry, your password was incorrect. Please double-check your credentials.';
+        apiErrorMessage(err, 'Sorry, your password was incorrect. Please double-check your credentials.');
       setLoginError(msg);
     } finally {
       setIsLoggingIn(false);

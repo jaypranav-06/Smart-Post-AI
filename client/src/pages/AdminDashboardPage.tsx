@@ -11,6 +11,7 @@ import {
 } from '../api/admin';
 import { useAuth } from '../context/useAuth';
 import PageShell from '../components/layout/PageShell';
+import { apiErrorMessage } from '../lib/apiError';
 import LoadMore from '../components/ui/LoadMore';
 import { PAGE_SIZE } from '../api/pagination';
 
@@ -115,8 +116,7 @@ function UserModal({ mode, user, onClose, onSaved }: UserModalProps) {
       onSaved();
     } catch (err: unknown) {
       const msg =
-        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
-        'Something went wrong.';
+        apiErrorMessage(err, 'Something went wrong.');
       setError(msg);
     } finally {
       setSaving(false);
@@ -307,8 +307,7 @@ export default function AdminDashboardPage() {
       await load();
     } catch (err: unknown) {
       const msg =
-        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
-        'Failed to delete user.';
+        apiErrorMessage(err, 'Failed to delete user.');
       setError(msg);
       setDeleteConfirmId(null);
     } finally {
