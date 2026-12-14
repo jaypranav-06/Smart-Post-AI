@@ -27,6 +27,9 @@ app.use((_req, res, next) => {
 });
 
 app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173' }));
+// Caption generation may carry a photo (resized in the browser), so that one route accepts up to 4 MB, under
+// Vercel's 4.5 MB request limit. Everything else keeps the small limit; a body parsed here is not parsed again.
+app.use('/api/posts/generate', express.json({ limit: '4mb' }));
 app.use(express.json({ limit: '100kb' })); // explicit: larger bodies are answered with 413
 
 app.use('/api/auth', authRoutes);

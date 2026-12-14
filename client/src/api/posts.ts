@@ -50,6 +50,8 @@ export async function generatePosts(payload: {
   platform: Platform;
   idea: string;
   avoid?: string[];
+  // Photo for the post as a data URL; captions are written to match it.
+  image?: string;
 }): Promise<string[]> {
   const res = await apiClient.post<{ variations: string[] }>('/posts/generate', payload);
   return res.data.variations;

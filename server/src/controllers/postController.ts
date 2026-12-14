@@ -59,6 +59,12 @@ const generateSchema = z.object({
   idea: z.string().trim().max(500, 'Idea must be at most 500 characters').optional().default(''),
   // Captions already on screen; new suggestions are asked to differ from these.
   avoid: z.array(z.string().max(5000)).max(12, 'You already have the maximum number of options').optional().default([]),
+  // Optional photo for the post, already resized in the browser. About 3 MB of base64 is ~2.2 MB of image.
+  image: z
+    .string()
+    .max(3_000_000, 'Image is too large. Please use a smaller photo.')
+    .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/, 'Image must be a JPEG, PNG or WebP photo')
+    .optional(),
 });
 
 // Drafts caption variants (with hashtags) for the user to pick from and edit. Nothing is saved here.
@@ -74,7 +80,7 @@ export async function generatePosts(req: Request, res: Response, next: NextFunct
       res.status(404).json({ error: 'Business brief not found' });
       return;
     }
-    const variations = await generateCaptions(brief, data.platform, data.idea, { avoid: data.avoid, userId });
+    const variations = await generateCaptions(brief, data.platform, data.idea, { avoid: data.avoid, userId, image: data.image });
     res.json({ variations });
   } catch (err) {
     next(err);

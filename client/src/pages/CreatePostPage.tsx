@@ -7,6 +7,7 @@ import PageShell from '../components/layout/PageShell';
 import { apiErrorMessage } from '../lib/apiError';
 import Icon from '../components/ui/Icon';
 import DateTimePicker from '../components/ui/DateTimePicker';
+import { resizeImage } from '../lib/resizeImage';
 
 const PLATFORM_OPTIONS: { value: Platform; label: string; desc: string; max: number }[] = [
   { value: 'instagram', label: 'Instagram', desc: 'Emoji-friendly, max 2200 chars', max: 2200 },
@@ -23,6 +24,10 @@ export default function CreatePostPage() {
   const [briefLoading, setBriefLoading] = useState(true);
   const [platforms, setPlatforms] = useState<Platform[]>(['instagram']);
   const [text, setText] = useState('');
+  // Optional photo (resized data URL) the captions are written for; it is not saved with the post.
+  const [image, setImage] = useState<string | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [imageLoading, setImageLoading] = useState(false);
   // 'new' replaces the list, 'more' adds to it; null when idle.
   const [generating, setGenerating] = useState<'new' | 'more' | null>(null);
   const [options, setOptions] = useState<string[]>([]);
@@ -89,6 +94,7 @@ export default function CreatePostPage() {
         platform: generationPlatform,
         idea,
         avoid: mode === 'more' ? options : [],
+        image: image ?? undefined,
       });
       if (mode === 'more') {
         setOptions((prev) => [...prev, ...fresh].slice(0, MAX_OPTIONS));
@@ -102,6 +108,29 @@ export default function CreatePostPage() {
     } finally {
       setGenerating(null);
     }
+  }
+
+  async function handleImage(file: File | undefined) {
+    if (!file) return;
+    setImageError(null);
+    setImageLoading(true);
+    try {
+      setImage(await resizeImage(file));
+      // Captions written for a different photo (or none) no longer fit.
+      setOptions([]);
+      setSelectedOption(null);
+    } catch (err: unknown) {
+      setImageError(err instanceof Error ? err.message : 'Could not use this image.');
+    } finally {
+      setImageLoading(false);
+    }
+  }
+
+  function removeImage() {
+    setImage(null);
+    setImageError(null);
+    setOptions([]);
+    setSelectedOption(null);
   }
 
   function selectOption(i: number) {
@@ -122,7 +151,12 @@ export default function CreatePostPage() {
     if (!brief) return;
     setError(null);
     if (!text.trim()) {
-      setError('Write something for the post first.');
+      // Generated captions are not in the post until one is picked, which is easy to miss.
+      setError(
+        options.length > 0
+          ? 'Click one of the generated captions below to use it (you can edit it), then save.'
+          : 'Write something for the post first, or add a photo and generate captions.',
+      );
       return;
     }
     setSaving(true);
@@ -134,6 +168,7 @@ export default function CreatePostPage() {
       setText('');
       setOptions([]);
       setSelectedOption(null);
+      setImage(null);
     } catch (err: unknown) {
       setError(apiErrorMessage(err, 'Could not save the post. Please try again.'));
     } finally {
@@ -290,6 +325,50 @@ export default function CreatePostPage() {
           {platforms.length > 1 && (
             <p className="text-xs text-gray-500 mt-2">Posting to both Instagram and Facebook (Meta). The 2200-character Instagram limit applies.</p>
           )}
+        </div>
+
+        {/* Photo */}
+        <div>
+          <p className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
+            Photo <span className="normal-case tracking-normal font-normal text-gray-600">(optional, captions will match it)</span>
+          </p>
+          {image ? (
+            <div className="flex items-start gap-4 rounded-xl border border-white/8 bg-white/3 p-3">
+              <img src={image} alt="Photo for this post" className="h-28 w-28 shrink-0 rounded-lg object-cover" />
+              <div className="flex min-w-0 flex-col gap-2 pt-1">
+                <p className="text-sm text-gray-300">Captions will be written to suit this photo: what it shows, its mood and its style.</p>
+                <p className="text-xs text-gray-600">The photo is only used to write captions; it isn't saved with the post.</p>
+                <div className="flex gap-3">
+                  <label className="cursor-pointer text-xs font-semibold text-blue-400 hover:text-blue-300">
+                    Change photo
+                    <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { void handleImage(e.target.files?.[0]); e.target.value = ''; }} />
+                  </label>
+                  <button type="button" onClick={removeImage} className="text-xs font-semibold text-gray-500 hover:text-red-400">
+                    Remove
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <label
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => { e.preventDefault(); void handleImage(e.dataTransfer.files?.[0]); }}
+              className="flex cursor-pointer items-center justify-center gap-3 rounded-xl border border-dashed border-white/15 bg-white/3 px-4 py-5 text-sm text-gray-400 transition-colors hover:border-blue-500/40 hover:text-gray-200"
+            >
+              {imageLoading ? (
+                <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-gray-400 border-t-transparent" />
+              ) : (
+                <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} className="h-5 w-5">
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <circle cx="9" cy="10" r="1.75" />
+                  <path d="M21 16l-5-5-8 8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+              <span>{imageLoading ? 'Preparing photo…' : 'Add a photo, or drop one here'}</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { void handleImage(e.target.files?.[0]); e.target.value = ''; }} />
+            </label>
+          )}
+          {imageError && <p role="alert" className="mt-2 text-xs text-red-400">{imageError}</p>}
         </div>
 
         {/* Post text */}
