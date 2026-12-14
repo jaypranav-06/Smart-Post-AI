@@ -32,10 +32,10 @@ describe('ensureAdmin', () => {
     expect(await ensureAdmin()).toBe('skipped');
   });
 
-  it('rejects a short password', async () => {
+  it('rejects a password the sign-up rule would reject', async () => {
     process.env.ADMIN_EMAIL = adminEmail;
     process.env.ADMIN_PASSWORD = 'short';
-    await expect(ensureAdmin()).rejects.toThrow(/at least 12/);
+    await expect(ensureAdmin()).rejects.toThrow(/at least 8/);
   });
 
   it('creates an admin who can sign in and use admin routes', async () => {
