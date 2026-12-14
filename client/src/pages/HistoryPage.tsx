@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getPosts, deletePost, type Post, type PostSchedule } from '../api/posts';
+import { getBriefs, type BusinessBrief } from '../api/brief';
 import { schedulePost, rescheduleScheduledPost } from '../api/schedule';
 import { toLocalInput, parseFutureTime, friendlyScheduleError } from '../lib/scheduleTime';
 import { PAGE_SIZE } from '../api/pagination';
@@ -27,11 +28,18 @@ export default function HistoryPage() {
   const [loadError, setLoadError] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
+  // Brand filter: a brief id, or null for every brand.
+  const [brand, setBrand] = useState<number | null>(null);
+  const [briefs, setBriefs] = useState<BusinessBrief[]>([]);
   const latest = useRef(0); // only the newest request may update the screen (fast filter switching)
 
-  const fetchPosts = useCallback((f: Filter, offset: number) => {
+  useEffect(() => {
+    getBriefs().then(setBriefs).catch(() => {}); // the brand filter is optional; the list still works without it
+  }, []);
+
+  const fetchPosts = useCallback((f: Filter, b: number | null, offset: number) => {
     const id = ++latest.current;
-    return getPosts({ limit: PAGE_SIZE, offset, platform: f === 'all' ? undefined : f })
+    return getPosts({ limit: PAGE_SIZE, offset, platform: f === 'all' ? undefined : f, brief_id: b ?? undefined })
       .then((page) => {
         if (id !== latest.current) return;
         setPosts((prev) => (offset === 0 ? page.items : [...prev, ...page.items]));
@@ -50,28 +58,36 @@ export default function HistoryPage() {
 
   // State starts as "loading", so the first fetch needs no synchronous resets.
   useEffect(() => {
-    void fetchPosts('all', 0);
+    void fetchPosts('all', null, 0);
   }, [fetchPosts]);
+
+  function reload(f: Filter, b: number | null) {
+    setLoading(true);
+    setLoadError(false);
+    setActionError(null);
+    void fetchPosts(f, b, 0);
+  }
 
   function changeFilter(f: Filter) {
     if (f === filter) return;
     setFilter(f);
-    setLoading(true);
-    setLoadError(false);
-    setActionError(null);
-    void fetchPosts(f, 0);
+    reload(f, brand);
+  }
+
+  function changeBrand(b: number | null) {
+    if (b === brand) return;
+    setBrand(b);
+    reload(filter, b);
   }
 
   function retry() {
-    setLoading(true);
-    setLoadError(false);
-    void fetchPosts(filter, 0);
+    reload(filter, brand);
   }
 
   function loadMore() {
     setLoadingMore(true);
     setActionError(null);
-    void fetchPosts(filter, posts.length);
+    void fetchPosts(filter, brand, posts.length);
   }
 
   async function handleDelete(id: number) {
@@ -91,12 +107,32 @@ export default function HistoryPage() {
 
   return (
     <PageShell currentPage="History" back eyebrow="Library" title="Your posts" description="Everything you have written. Copy or schedule a post, or clear out the ones you don't need.">
-        <div className="flex gap-1 mb-6 p-1 bg-white/3 border border-white/8 rounded-xl w-fit" role="tablist" aria-label="Filter by platform">
-          {(['all', 'instagram', 'facebook'] as Filter[]).map((f) => (
-            <button key={f} role="tab" aria-selected={filter === f} className={`${chip(f)} capitalize`} onClick={() => changeFilter(f)}>
-              {f}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-3 mb-6">
+          <div className="flex gap-1 p-1 bg-white/3 border border-white/8 rounded-xl w-fit" role="tablist" aria-label="Filter by platform">
+            {(['all', 'instagram', 'facebook'] as Filter[]).map((f) => (
+              <button key={f} role="tab" aria-selected={filter === f} className={`${chip(f)} capitalize`} onClick={() => changeFilter(f)}>
+                {f}
+              </button>
+            ))}
+          </div>
+          {briefs.length > 1 && (
+            <div className="relative">
+              <select
+                aria-label="Filter by brand"
+                value={brand ?? ''}
+                onChange={(e) => changeBrand(e.target.value ? Number(e.target.value) : null)}
+                className="h-10 appearance-none rounded-xl border border-white/8 bg-white/3 pl-4 pr-9 text-sm font-semibold text-gray-300 hover:border-white/20 focus:outline-none focus:ring-2 focus:ring-blue-500/50 [color-scheme:dark] cursor-pointer"
+              >
+                <option value="">All brands</option>
+                {briefs.map((b) => (
+                  <option key={b.id} value={b.id}>{b.business_name}{b.is_shared ? ' (shared)' : ''}</option>
+                ))}
+              </select>
+              <svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500">
+                <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
+              </svg>
+            </div>
+          )}
         </div>
 
         {actionError && (
@@ -121,12 +157,12 @@ export default function HistoryPage() {
           <div className="text-center py-20">
             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-zinc-800 text-zinc-400"><Icon name="history" className="h-6 w-6" /></div>
             <p className="text-white font-semibold mb-1">
-              {filter === 'all' ? 'No posts yet' : `No ${filter} posts`}
+              {filter === 'all' && brand === null ? 'No posts yet' : 'No posts match these filters'}
             </p>
             <p className="text-gray-500 text-sm mb-5">
-              {filter === 'all' ? 'Write your first post and it will show up here.' : 'Try a different filter.'}
+              {filter === 'all' && brand === null ? 'Write your first post and it will show up here.' : 'Try a different platform or brand.'}
             </p>
-            {filter === 'all' && (
+            {filter === 'all' && brand === null && (
               <button
                 onClick={() => navigate('/create')}
                 className="rounded-lg py-2.5 px-6 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-500"
@@ -212,6 +248,15 @@ function PostEntry({ post, onDelete, onScheduled }: { post: Post; onDelete: (id:
           <span className="text-xs font-semibold px-2.5 py-1 rounded-full border border-white/10 bg-white/5 text-gray-300 capitalize">
             {post.platform}
           </span>
+          {post.brief_name && (
+            <span
+              className="text-xs font-semibold px-2.5 py-1 rounded-full border border-blue-500/30 bg-blue-500/10 text-blue-300"
+              title="Brand voice this post was written for"
+            >
+              {post.brief_name}
+              {post.brief_tone && <span className="font-normal text-blue-300/70 capitalize"> · {post.brief_tone}</span>}
+            </span>
+          )}
         </div>
         <span className="text-xs text-gray-500 shrink-0">{formatDateTime(post.created_at)}</span>
       </div>

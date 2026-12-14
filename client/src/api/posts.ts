@@ -9,6 +9,9 @@ export type Post = {
   platform: Platform;
   variations: string[];
   created_at: string;
+  // The brand brief the post was written for (set on the history list).
+  brief_name?: string;
+  brief_tone?: string;
   // Every time this post was scheduled, soonest first (pending, sent or failed).
   schedules?: PostSchedule[];
 }
@@ -33,7 +36,7 @@ export async function createPost(payload: PostPayload): Promise<Post> {
   return res.data.post;
 }
 
-export async function getPosts(params: { limit?: number; offset?: number; platform?: Platform } = {}): Promise<Page<Post>> {
+export async function getPosts(params: { limit?: number; offset?: number; platform?: Platform; brief_id?: number } = {}): Promise<Page<Post>> {
   const res = await apiClient.get<{ posts: Post[]; total: number; has_more: boolean }>('/posts', { params });
   return { items: res.data.posts, total: res.data.total, hasMore: res.data.has_more };
 }

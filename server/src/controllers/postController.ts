@@ -84,17 +84,30 @@ export async function generatePosts(req: Request, res: Response, next: NextFunct
 const listSchema = z.object({
   ...paginationFields,
   platform: z.enum(['instagram', 'facebook']).optional(),
+  brief_id: z.coerce.number().int().positive().optional(),
 });
 
 export async function getPosts(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const userId = req.user!.id;
-    const { limit, offset, platform } = listSchema.parse(req.query);
+    const { limit, offset, platform, brief_id } = listSchema.parse(req.query);
 
-    const filtered = () => db('generated_posts').where({ user_id: userId }).modify((q) => { if (platform) q.where({ platform }); });
-    const [{ count }] = await filtered().count('id as count');
+    // Each post is joined to its brand brief so the history can say which brand voice it was written for.
+    const filtered = () =>
+      db('generated_posts as gp')
+        .join('business_briefs as b', 'b.id', 'gp.brief_id')
+        .where('gp.user_id', userId)
+        .modify((q) => {
+          if (platform) q.where('gp.platform', platform);
+          if (brief_id) q.where('gp.brief_id', brief_id);
+        });
+    const [{ count }] = await filtered().count('gp.id as count');
     // id breaks ties between rows created in the same instant, so pages never skip or repeat a row
-    const rows = await filtered().orderBy([{ column: 'created_at', order: 'desc' }, { column: 'id', order: 'desc' }]).limit(limit).offset(offset);
+    const rows = await filtered()
+      .select('gp.*', 'b.business_name as brief_name', 'b.preferred_tone as brief_tone')
+      .orderBy([{ column: 'gp.created_at', order: 'desc' }, { column: 'gp.id', order: 'desc' }])
+      .limit(limit)
+      .offset(offset);
 
     // Each post carries its schedules so the history can show what is queued and let the user change the time.
     const schedules = rows.length
