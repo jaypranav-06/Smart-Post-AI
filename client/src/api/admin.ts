@@ -7,6 +7,7 @@ export type AdminUser = {
   email: string;
   role: 'user' | 'admin';
   posts_generated: number;
+  ai_calls: number;
   created_at: string;
   updated_at: string;
 };
@@ -17,6 +18,19 @@ export type AdminStats = {
   total_scheduled: number;
   total_published: number;
   activity: { date: string; count: number }[];
+  ai_usage: AiUsageStats;
+};
+
+// Calls to the caption AI (Groq), counted from when tracking started.
+export type AiUsageStats = {
+  total_calls: number;
+  failed_calls: number;
+  total_tokens: number;
+  calls_today: number;
+  tokens_today: number;
+  avg_duration_ms: number;
+  tracking_since: string | null;
+  activity: { date: string; calls: number; tokens: number }[];
 };
 
 export async function fetchAdminStats(): Promise<AdminStats> {

@@ -74,7 +74,7 @@ export async function generatePosts(req: Request, res: Response, next: NextFunct
       res.status(404).json({ error: 'Business brief not found' });
       return;
     }
-    const variations = await generateCaptions(brief, data.platform, data.idea, { avoid: data.avoid });
+    const variations = await generateCaptions(brief, data.platform, data.idea, { avoid: data.avoid, userId });
     res.json({ variations });
   } catch (err) {
     next(err);

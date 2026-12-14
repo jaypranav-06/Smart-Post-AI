@@ -1,4 +1,5 @@
 import { AppError } from '../errors';
+import { recordAiUsage } from './aiUsageService';
 
 const MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 
@@ -13,18 +14,23 @@ export type CaptionBrief = {
   content_goal?: string | null;
 };
 
+// Token counts Groq sends back with every reply.
+type GroqUsage = { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+
 // Asks Groq (OpenAI-compatible chat API) for caption variants (hashtags included) written in the brief's voice.
 export type CaptionOptions = {
   // Captions already shown, so a "more options" request returns new angles instead of repeats.
   avoid?: string[];
   count?: number;
+  // Who asked, for the admin's AI usage figures.
+  userId?: number;
 };
 
 export async function generateCaptions(
   brief: CaptionBrief,
   platform: 'instagram' | 'facebook',
   idea: string,
-  { avoid = [], count = 3 }: CaptionOptions = {},
+  { avoid = [], count = 3, userId }: CaptionOptions = {},
 ): Promise<string[]> {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) throw new AppError(503, 'Caption generation is not configured (missing GROQ_API_KEY)');
@@ -53,6 +59,20 @@ export async function generateCaptions(
       `These captions were already suggested. Write ${count} new ones with clearly different angles, openings and wording:\n${avoid.map((c, i) => `${i + 1}. ${c}`).join('\n')}`,
   ].filter(Boolean).join('\n\n');
 
+  // Every call is recorded, failed ones included, so the admin dashboard shows real usage.
+  const started = Date.now();
+  const track = (status: 'success' | 'failed', extra: { error?: string; usage?: GroqUsage } = {}) =>
+    recordAiUsage({
+      userId: userId ?? null,
+      model: MODEL,
+      status,
+      promptTokens: extra.usage?.prompt_tokens,
+      completionTokens: extra.usage?.completion_tokens,
+      totalTokens: extra.usage?.total_tokens,
+      durationMs: Date.now() - started,
+      error: extra.error,
+    });
+
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
@@ -64,11 +84,17 @@ export async function generateCaptions(
       messages: [{ role: 'system', content: system }, { role: 'user', content: userPrompt }],
     }),
     signal: AbortSignal.timeout(30000),
-  }).catch(() => { throw new AppError(502, 'Could not reach the caption service. Please try again.'); });
+  }).catch(async (err: unknown) => {
+    await track('failed', { error: `Could not reach Groq: ${err instanceof Error ? err.message : String(err)}` });
+    throw new AppError(502, 'Could not reach the caption service. Please try again.');
+  });
 
-  if (!res.ok) throw new AppError(502, 'Caption generation failed. Please try again.');
+  if (!res.ok) {
+    await track('failed', { error: `Groq returned HTTP ${res.status}` });
+    throw new AppError(502, 'Caption generation failed. Please try again.');
+  }
 
-  const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+  const body = (await res.json().catch(() => ({}))) as { choices?: { message?: { content?: string } }[]; usage?: GroqUsage };
   const raw = body.choices?.[0]?.message?.content ?? '';
   const match = raw.match(/\[[\s\S]*\]/);
   try {
@@ -76,7 +102,11 @@ export async function generateCaptions(
     const captions = (Array.isArray(parsed) ? parsed : [])
       .filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
       .map((c) => c.trim().slice(0, limit));
-    if (captions.length) return captions;
+    if (captions.length) {
+      await track('success', { usage: body.usage });
+      return captions;
+    }
   } catch { /* fall through */ }
+  await track('failed', { error: 'Groq reply was not a list of captions', usage: body.usage });
   throw new AppError(502, 'Caption generation returned an unexpected response. Please try again.');
 }

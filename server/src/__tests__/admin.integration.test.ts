@@ -78,7 +78,7 @@ describe('Admin API', () => {
       expect(res.status).toBe(200);
       expect(res.body.total_users).toBeGreaterThanOrEqual(3);
       expect(res.body.total_posts).toBeGreaterThanOrEqual(1);
-      expect(res.body).not.toHaveProperty('ai_usage');
+      expect(res.body.ai_usage).toEqual(expect.objectContaining({ total_calls: expect.any(Number), activity: expect.any(Array) }));
       expect(res.body.activity[0]).toEqual({ date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), count: expect.any(Number) });
     });
 

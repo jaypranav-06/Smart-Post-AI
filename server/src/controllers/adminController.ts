@@ -25,10 +25,47 @@ export async function getStats(req: Request, res: Response, next: NextFunction):
       total_scheduled: Number(totalScheduled),
       total_published: Number(totalPublished),
       activity: activity.map((r) => ({ date: String(r.date), count: Number(r.count) })),
+      ai_usage: await aiUsageStats(),
     });
   } catch (err) {
     next(err);
   }
+}
+
+// Caption AI usage: all-time and today's totals, plus calls and tokens per day for the last 14 days.
+async function aiUsageStats() {
+  const totals = await db('ai_usage')
+    .select(
+      db.raw('COUNT(*) as calls'),
+      db.raw("COUNT(*) FILTER (WHERE status = 'failed') as failed"),
+      db.raw('COALESCE(SUM(total_tokens), 0) as tokens'),
+      db.raw('COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE) as calls_today'),
+      db.raw('COALESCE(SUM(total_tokens) FILTER (WHERE created_at >= CURRENT_DATE), 0) as tokens_today'),
+      db.raw('COALESCE(AVG(duration_ms) FILTER (WHERE status = \'success\'), 0) as avg_ms'),
+      db.raw('MIN(created_at) as since'),
+    )
+    .first();
+
+  const daily = await db('ai_usage')
+    .select(
+      db.raw("TO_CHAR(created_at, 'YYYY-MM-DD') as date"),
+      db.raw('COUNT(*) as calls'),
+      db.raw('COALESCE(SUM(total_tokens), 0) as tokens'),
+    )
+    .where('created_at', '>=', db.raw("NOW() - INTERVAL '14 days'"))
+    .groupByRaw("TO_CHAR(created_at, 'YYYY-MM-DD')")
+    .orderBy('date', 'asc');
+
+  return {
+    total_calls: Number(totals.calls),
+    failed_calls: Number(totals.failed),
+    total_tokens: Number(totals.tokens),
+    calls_today: Number(totals.calls_today),
+    tokens_today: Number(totals.tokens_today),
+    avg_duration_ms: Math.round(Number(totals.avg_ms)),
+    tracking_since: totals.since ? new Date(totals.since).toISOString() : null,
+    activity: daily.map((r) => ({ date: String(r.date), calls: Number(r.calls), tokens: Number(r.tokens) })),
+  };
 }
 
 const listUsersSchema = z.object({
@@ -68,7 +105,18 @@ export async function getUsers(req: Request, res: Response, next: NextFunction):
       countMap[row.user_id as number] = Number(row.count);
     }
 
-    const result = users.map((u) => ({ ...u, posts_generated: countMap[u.id] ?? 0 }));
+    // AI calls per user on this page
+    const aiCalls = await db('ai_usage')
+      .whereIn('user_id', users.map((u) => u.id))
+      .select('user_id')
+      .count('id as count')
+      .groupBy('user_id');
+    const aiMap: Record<number, number> = {};
+    for (const row of aiCalls) {
+      aiMap[row.user_id as number] = Number(row.count);
+    }
+
+    const result = users.map((u) => ({ ...u, posts_generated: countMap[u.id] ?? 0, ai_calls: aiMap[u.id] ?? 0 }));
     res.json({ users: result, ...pageInfo(Number(count), { limit, offset }) });
   } catch (err) {
     next(err);

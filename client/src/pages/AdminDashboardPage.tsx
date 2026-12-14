@@ -8,6 +8,7 @@ import {
   adminDeleteUser,
   type AdminUser,
   type AdminStats,
+  type AiUsageStats,
 } from '../api/admin';
 import { useAuth } from '../context/useAuth';
 import PageShell from '../components/layout/PageShell';
@@ -27,7 +28,15 @@ function StatCard({ label, value, sub }: { label: string; value: number | string
 }
 
 // ── Activity sparkline ──────────────────────────────────────────────────────
-function ActivityChart({ activity }: { activity: { date: string; count: number }[] }) {
+function ActivityChart({
+  activity,
+  title = 'Posts created (last 14 days)',
+  tip = (count) => String(count),
+}: {
+  activity: { date: string; count: number }[];
+  title?: string;
+  tip?: (count: number, date: string) => string;
+}) {
   const [now] = useState(() => Date.now());
 
   if (!activity.length) {
@@ -48,7 +57,7 @@ function ActivityChart({ activity }: { activity: { date: string; count: number }
 
   return (
     <div className="bg-white/5 border border-white/10 rounded-2xl px-6 py-5">
-      <p className="text-xs text-white/40 uppercase tracking-widest mb-4">Posts created (last 14 days)</p>
+      <p className="text-xs text-white/40 uppercase tracking-widest mb-4">{title}</p>
       <div className="flex items-end gap-1.5 h-16">
         {days.map((a) => {
           const displayDate = a.date;
@@ -60,13 +69,57 @@ function ActivityChart({ activity }: { activity: { date: string; count: number }
                 style={{ height: `${(a.count / max) * 100}%`, minHeight: 2 }}
               />
               <div className="absolute -top-6 left-1/2 -translate-x-1/2 hidden group-hover:block bg-black border border-white/10 text-white text-[10px] px-1.5 py-0.5 rounded whitespace-nowrap z-10">
-                {displayDate}: {a.count}
+                {displayDate}: {tip(a.count, a.date)}
               </div>
             </div>
           );
         })}
       </div>
     </div>
+  );
+}
+
+// ── AI usage ───────────────────────────────────────────────────────────────
+const fmt = (n: number) => n.toLocaleString('en-GB');
+
+function AiUsageSection({ usage }: { usage: AiUsageStats }) {
+  const failRate = usage.total_calls ? Math.round((usage.failed_calls / usage.total_calls) * 100) : 0;
+  const tokensByDate = new Map(usage.activity.map((a) => [a.date, a.tokens]));
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-xl font-bold">AI usage</h2>
+        <p className="text-xs text-white/40">
+          Caption generation calls to Groq
+          {usage.tracking_since ? ` · counted since ${new Date(usage.tracking_since).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+        </p>
+      </div>
+
+      {usage.total_calls === 0 ? (
+        <div className="bg-white/5 border border-white/10 rounded-2xl px-6 py-5 text-sm text-white/40">
+          No AI calls recorded yet. Every "Generate captions" or "More options" click will be counted from now on.
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <StatCard label="AI calls" value={fmt(usage.total_calls)} sub={`${fmt(usage.calls_today)} today`} />
+            <StatCard label="Tokens used" value={fmt(usage.total_tokens)} sub={`${fmt(usage.tokens_today)} today`} />
+            <StatCard label="Failed calls" value={fmt(usage.failed_calls)} sub={`${failRate}% of calls`} />
+            <StatCard
+              label="Avg response"
+              value={usage.avg_duration_ms ? `${(usage.avg_duration_ms / 1000).toFixed(1)}s` : '—'}
+              sub="successful calls"
+            />
+          </div>
+          <ActivityChart
+            title="AI calls (last 14 days)"
+            activity={usage.activity.map((a) => ({ date: a.date, count: a.calls }))}
+            tip={(calls, date) => `${calls} call${calls === 1 ? '' : 's'}, ${fmt(tokensByDate.get(date) ?? 0)} tokens`}
+          />
+        </>
+      )}
+    </section>
   );
 }
 
@@ -340,6 +393,7 @@ export default function AdminDashboardPage() {
               <StatCard label="Posts Published" value={stats.total_published} />
             </div>
             <ActivityChart activity={stats.activity} />
+            <AiUsageSection usage={stats.ai_usage} />
           </>
         ) : null}
 
@@ -372,6 +426,7 @@ export default function AdminDashboardPage() {
                   <th className="px-5 py-3 text-left font-medium">Email</th>
                   <th className="hidden sm:table-cell px-5 py-3 text-left font-medium">Role</th>
                   <th className="hidden md:table-cell px-5 py-3 text-left font-medium">Posts</th>
+                  <th className="hidden md:table-cell px-5 py-3 text-left font-medium">AI calls</th>
                   <th className="hidden md:table-cell px-5 py-3 text-left font-medium">Joined</th>
                   <th className="px-5 py-3 text-right font-medium">Actions</th>
                 </tr>
@@ -380,10 +435,10 @@ export default function AdminDashboardPage() {
                 {loading ? (
                   [...Array(4)].map((_, i) => (
                     <tr key={i} className="border-b border-white/5">
-                      {[...Array(6)].map((__, j) => (
+                      {[...Array(7)].map((__, j) => (
                         <td
                           key={j}
-                          className={`px-5 py-4 ${j === 2 ? 'hidden sm:table-cell' : j === 3 || j === 4 ? 'hidden md:table-cell' : ''}`}
+                          className={`px-5 py-4 ${j === 2 ? 'hidden sm:table-cell' : j >= 3 && j <= 5 ? 'hidden md:table-cell' : ''}`}
                         >
                           <div className="h-3 bg-white/10 rounded animate-pulse w-3/4" />
                         </td>
@@ -392,7 +447,7 @@ export default function AdminDashboardPage() {
                   ))
                 ) : users.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-8 text-center text-white/30">
+                    <td colSpan={7} className="px-5 py-8 text-center text-white/30">
                       No users found
                     </td>
                   </tr>
@@ -417,6 +472,7 @@ export default function AdminDashboardPage() {
                         </span>
                       </td>
                       <td className="hidden md:table-cell px-5 py-4 text-white/60">{u.posts_generated}</td>
+                      <td className="hidden md:table-cell px-5 py-4 text-white/60">{u.ai_calls}</td>
                       <td className="hidden md:table-cell px-5 py-4 text-white/40">
                         {new Date(u.created_at).toLocaleDateString()}
                       </td>
