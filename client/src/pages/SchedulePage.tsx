@@ -130,8 +130,9 @@ export default function SchedulePage() {
         <div role="note" className="mb-6 flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3">
           <span className="mt-0.5 inline-flex h-5 shrink-0 items-center rounded-full bg-amber-500/20 px-2 text-[10px] font-bold uppercase tracking-wider text-amber-400">Demo</span>
           <p className="text-sm text-amber-200/90">
-            Demo mode: nothing is actually posted to Facebook or Instagram. Publishing is simulated, and the Meta post IDs shown are
-            made up. About 1 in 10 posts fails on purpose to show error handling.
+            Demo mode: posting to Facebook or Instagram requires linking a Meta account, which needs a paid integration, so this
+            project goes as far as scheduling. Publishing is simulated, and the Meta post IDs shown are made up. About 1 in 10 posts
+            fails on purpose to show error handling.
           </p>
         </div>
 
