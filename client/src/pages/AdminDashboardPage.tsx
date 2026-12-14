@@ -27,64 +27,11 @@ function StatCard({ label, value, sub }: { label: string; value: number | string
   );
 }
 
-// ── Activity sparkline ──────────────────────────────────────────────────────
-function ActivityChart({
-  activity,
-  title = 'Posts created (last 14 days)',
-  tip = (count) => String(count),
-}: {
-  activity: { date: string; count: number }[];
-  title?: string;
-  tip?: (count: number, date: string) => string;
-}) {
-  const [now] = useState(() => Date.now());
-
-  if (!activity.length) {
-    return (
-      <div className="bg-white/5 border border-white/10 rounded-2xl px-6 py-5 flex items-center justify-center text-white/30 text-sm">
-        No activity in the last 14 days
-      </div>
-    );
-  }
-
-  // The API only returns days that had activity; fill the gaps so the chart really spans 14 days.
-  const counts = new Map(activity.map((a) => [a.date.split('T')[0], a.count]));
-  const days = Array.from({ length: 14 }, (_, i) => {
-    const date = new Date(now - (13 - i) * 86_400_000).toLocaleDateString('en-CA');
-    return { date, count: counts.get(date) ?? 0 };
-  });
-  const max = Math.max(...days.map((d) => d.count), 1);
-
-  return (
-    <div className="bg-white/5 border border-white/10 rounded-2xl px-6 py-5">
-      <p className="text-xs text-white/40 uppercase tracking-widest mb-4">{title}</p>
-      <div className="flex items-end gap-1.5 h-16">
-        {days.map((a) => {
-          const displayDate = a.date;
-          return (
-            // h-full + justify-end gives the percentage bar height a definite parent to resolve against
-            <div key={a.date} className="flex-1 h-full flex flex-col justify-end items-center gap-1 group relative">
-              <div
-                className="w-full bg-white/20 group-hover:bg-white/40 rounded-sm transition-colors"
-                style={{ height: `${(a.count / max) * 100}%`, minHeight: 2 }}
-              />
-              <div className="absolute -top-6 left-1/2 -translate-x-1/2 hidden group-hover:block bg-black border border-white/10 text-white text-[10px] px-1.5 py-0.5 rounded whitespace-nowrap z-10">
-                {displayDate}: {tip(a.count, a.date)}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 // ── AI usage ───────────────────────────────────────────────────────────────
 const fmt = (n: number) => n.toLocaleString('en-GB');
 
 function AiUsageSection({ usage }: { usage: AiUsageStats }) {
   const failRate = usage.total_calls ? Math.round((usage.failed_calls / usage.total_calls) * 100) : 0;
-  const tokensByDate = new Map(usage.activity.map((a) => [a.date, a.tokens]));
 
   return (
     <section className="space-y-4">
@@ -101,23 +48,15 @@ function AiUsageSection({ usage }: { usage: AiUsageStats }) {
           No AI calls recorded yet. Every "Generate captions" or "More options" click will be counted from now on.
         </div>
       ) : (
-        <>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <StatCard label="AI calls" value={fmt(usage.total_calls)} sub={`${fmt(usage.calls_today)} today`} />
-            <StatCard label="Tokens used" value={fmt(usage.total_tokens)} sub={`${fmt(usage.tokens_today)} today`} />
-            <StatCard label="Failed calls" value={fmt(usage.failed_calls)} sub={`${failRate}% of calls`} />
-            <StatCard
-              label="Avg response"
-              value={usage.avg_duration_ms ? `${(usage.avg_duration_ms / 1000).toFixed(1)}s` : '—'}
-              sub="successful calls"
-            />
-          </div>
-          <ActivityChart
-            title="AI calls (last 14 days)"
-            activity={usage.activity.map((a) => ({ date: a.date, count: a.calls }))}
-            tip={(calls, date) => `${calls} call${calls === 1 ? '' : 's'}, ${fmt(tokensByDate.get(date) ?? 0)} tokens`}
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          <StatCard label="AI calls" value={fmt(usage.total_calls)} sub={`${fmt(usage.calls_today)} today`} />
+          <StatCard label="Failed calls" value={fmt(usage.failed_calls)} sub={`${failRate}% of calls`} />
+          <StatCard
+            label="Avg response"
+            value={usage.avg_duration_ms ? `${(usage.avg_duration_ms / 1000).toFixed(1)}s` : '—'}
+            sub="successful calls"
           />
-        </>
+        </div>
       )}
     </section>
   );
@@ -392,7 +331,6 @@ export default function AdminDashboardPage() {
               <StatCard label="Posts Scheduled" value={stats.total_scheduled} />
               <StatCard label="Posts Published" value={stats.total_published} />
             </div>
-            <ActivityChart activity={stats.activity} />
             <AiUsageSection usage={stats.ai_usage} />
           </>
         ) : null}
