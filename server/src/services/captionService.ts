@@ -105,6 +105,19 @@ export async function generateCaptions(
     throw new AppError(502, 'Could not reach the caption service. Please try again.');
   });
 
+  if (res.status === 429) {
+    // Groq's free tier has a daily request limit and a per-minute token limit; its message says which was hit.
+    const detail = await res.text().catch(() => '');
+    const daily = /per day|\(RPD\)|\(TPD\)/i.test(detail);
+    await track('failed', { error: `Groq rate limit reached (${daily ? 'daily' : 'per minute'})` });
+    throw new AppError(
+      429,
+      daily
+        ? "Today's free AI caption limit has been used up. Please try again tomorrow."
+        : 'The AI caption service is busy right now. Please wait a minute and try again.',
+    );
+  }
+
   if (!res.ok) {
     await track('failed', { error: `Groq returned HTTP ${res.status}` });
     throw new AppError(502, 'Caption generation failed. Please try again.');

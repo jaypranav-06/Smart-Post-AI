@@ -67,6 +67,24 @@ describe('AI usage tracking', () => {
     expect(after[after.length - 1].error).toMatch(error);
   });
 
+  it.each([
+    ['daily', 'Rate limit reached for model `x` on requests per day (RPD): Limit 100, Used 100', /try again tomorrow/, /daily/],
+    ['per-minute', 'Rate limit reached for model `x` on tokens per minute (TPM): Limit 8000, Used 7990', /wait a minute/, /per minute/],
+  ])('turns a %s Groq rate limit into a friendly 429', async (_label, groqMessage, userMessage, recorded) => {
+    jest.spyOn(global, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ error: { message: groqMessage, type: 'requests', code: 'rate_limit_exceeded' } }), { status: 429 }),
+    );
+    const res = await generate();
+    expect(res.status).toBe(429);
+    expect(res.body.error).toMatch(userMessage);
+
+    const all = await rows();
+    expect(all[all.length - 1]).toMatchObject({ status: 'failed' });
+    expect(all[all.length - 1].error).toMatch(recorded);
+    // Keep the per-user count used below unchanged.
+    await db('ai_usage').where({ id: all[all.length - 1].id }).delete();
+  });
+
   it('shows the totals to admins and the per-user count in the user list', async () => {
     const stats = await request(app).get('/api/admin/stats').set(auth(admin.token));
     expect(stats.status).toBe(200);

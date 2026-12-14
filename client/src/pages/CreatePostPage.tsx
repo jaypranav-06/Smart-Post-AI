@@ -337,6 +337,11 @@ export default function CreatePostPage() {
               <img src={image} alt="Photo for this post" className="h-28 w-28 shrink-0 rounded-lg object-cover" />
               <div className="flex min-w-0 flex-col gap-2 pt-1">
                 <p className="text-sm text-gray-300">Captions will be written to suit this photo: what it shows, its mood and its style.</p>
+                <p className="rounded-lg border border-blue-500/20 bg-blue-500/10 px-2.5 py-1.5 text-xs text-blue-200">
+                  <span className="font-semibold">Tip:</span> no need to type anything in the Post box. Just click{' '}
+                  <span className="font-semibold">Generate captions &amp; hashtags</span>. Want something specific, like an offer, a price or a
+                  date? Type it in the Post box first.
+                </p>
                 <p className="text-xs text-gray-600">The photo is only used to write captions; it isn't saved with the post.</p>
                 <div className="flex gap-3">
                   <label className="cursor-pointer text-xs font-semibold text-blue-400 hover:text-blue-300">
