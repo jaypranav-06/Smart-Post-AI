@@ -33,6 +33,12 @@ export async function getScheduledPosts(params: { status?: 'pending' | 'past'; l
   return { items: res.data.scheduled_posts, total: res.data.total, hasMore: res.data.has_more };
 }
 
+// Moves a pending scheduled post to a new time.
+export async function rescheduleScheduledPost(id: number, scheduledAt: string): Promise<ScheduledPost> {
+  const res = await apiClient.patch<{ scheduled_post: ScheduledPost }>(`/scheduled-posts/${id}`, { scheduled_at: scheduledAt });
+  return res.data.scheduled_post;
+}
+
 export async function cancelScheduledPost(id: number): Promise<void> {
   await apiClient.delete(`/scheduled-posts/${id}`);
 }

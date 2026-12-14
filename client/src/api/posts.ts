@@ -9,6 +9,17 @@ export type Post = {
   platform: Platform;
   variations: string[];
   created_at: string;
+  // Every time this post was scheduled, soonest first (pending, sent or failed).
+  schedules?: PostSchedule[];
+}
+
+export type PostSchedule = {
+  id: number;
+  post_id: number;
+  platform: Platform;
+  variation_index: number;
+  scheduled_at: string;
+  status: 'pending' | 'sent' | 'failed';
 }
 
 export type PostPayload = {
@@ -31,7 +42,12 @@ export async function deletePost(postId: number): Promise<void> {
   await apiClient.delete(`/posts/${postId}`);
 }
 
-export async function generatePosts(payload: { brief_id: number; platform: Platform; idea: string }): Promise<string[]> {
+export async function generatePosts(payload: {
+  brief_id: number;
+  platform: Platform;
+  idea: string;
+  avoid?: string[];
+}): Promise<string[]> {
   const res = await apiClient.post<{ variations: string[] }>('/posts/generate', payload);
   return res.data.variations;
 }

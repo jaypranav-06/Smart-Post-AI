@@ -14,7 +14,18 @@ export type CaptionBrief = {
 };
 
 // Asks Groq (OpenAI-compatible chat API) for caption variants (hashtags included) written in the brief's voice.
-export async function generateCaptions(brief: CaptionBrief, platform: 'instagram' | 'facebook', idea: string, count = 3): Promise<string[]> {
+export type CaptionOptions = {
+  // Captions already shown, so a "more options" request returns new angles instead of repeats.
+  avoid?: string[];
+  count?: number;
+};
+
+export async function generateCaptions(
+  brief: CaptionBrief,
+  platform: 'instagram' | 'facebook',
+  idea: string,
+  { avoid = [], count = 3 }: CaptionOptions = {},
+): Promise<string[]> {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) throw new AppError(503, 'Caption generation is not configured (missing GROQ_API_KEY)');
 
@@ -36,6 +47,12 @@ export async function generateCaptions(brief: CaptionBrief, platform: 'instagram
     `Reply with ONLY a JSON array of ${count} distinct caption strings, no commentary.`,
   ].filter(Boolean).join('\n');
 
+  const userPrompt = [
+    idea ? `Post idea: ${idea}` : 'Write general promotional posts for this business.',
+    avoid.length > 0 &&
+      `These captions were already suggested. Write ${count} new ones with clearly different angles, openings and wording:\n${avoid.map((c, i) => `${i + 1}. ${c}`).join('\n')}`,
+  ].filter(Boolean).join('\n\n');
+
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
@@ -44,7 +61,7 @@ export async function generateCaptions(brief: CaptionBrief, platform: 'instagram
       max_tokens: 4000,
       reasoning_effort: 'low',
       temperature: 0.8,
-      messages: [{ role: 'system', content: system }, { role: 'user', content: idea ? `Post idea: ${idea}` : 'Write general promotional posts for this business.' }],
+      messages: [{ role: 'system', content: system }, { role: 'user', content: userPrompt }],
     }),
     signal: AbortSignal.timeout(30000),
   }).catch(() => { throw new AppError(502, 'Could not reach the caption service. Please try again.'); });

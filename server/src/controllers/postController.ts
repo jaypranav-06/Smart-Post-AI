@@ -57,6 +57,8 @@ const generateSchema = z.object({
   brief_id: z.number().int().positive(),
   platform: z.enum(['instagram', 'facebook']),
   idea: z.string().trim().max(500, 'Idea must be at most 500 characters').optional().default(''),
+  // Captions already on screen; new suggestions are asked to differ from these.
+  avoid: z.array(z.string().max(5000)).max(12, 'You already have the maximum number of options').optional().default([]),
 });
 
 // Drafts caption variants (with hashtags) for the user to pick from and edit. Nothing is saved here.
@@ -72,7 +74,7 @@ export async function generatePosts(req: Request, res: Response, next: NextFunct
       res.status(404).json({ error: 'Business brief not found' });
       return;
     }
-    const variations = await generateCaptions(brief, data.platform, data.idea);
+    const variations = await generateCaptions(brief, data.platform, data.idea, { avoid: data.avoid });
     res.json({ variations });
   } catch (err) {
     next(err);
@@ -92,7 +94,20 @@ export async function getPosts(req: Request, res: Response, next: NextFunction):
     const filtered = () => db('generated_posts').where({ user_id: userId }).modify((q) => { if (platform) q.where({ platform }); });
     const [{ count }] = await filtered().count('id as count');
     // id breaks ties between rows created in the same instant, so pages never skip or repeat a row
-    const posts = await filtered().orderBy([{ column: 'created_at', order: 'desc' }, { column: 'id', order: 'desc' }]).limit(limit).offset(offset);
+    const rows = await filtered().orderBy([{ column: 'created_at', order: 'desc' }, { column: 'id', order: 'desc' }]).limit(limit).offset(offset);
+
+    // Each post carries its schedules so the history can show what is queued and let the user change the time.
+    const schedules = rows.length
+      ? await db('scheduled_posts')
+          .whereIn('post_id', rows.map((p: { id: number }) => p.id))
+          .andWhere({ user_id: userId })
+          .orderBy([{ column: 'scheduled_at', order: 'asc' }, { column: 'id', order: 'asc' }])
+          .select('id', 'post_id', 'platform', 'variation_index', 'scheduled_at', 'status')
+      : [];
+    const posts = rows.map((p: { id: number }) => ({
+      ...p,
+      schedules: schedules.filter((s: { post_id: number }) => s.post_id === p.id),
+    }));
 
     res.json({ posts, ...pageInfo(Number(count), { limit, offset }) });
   } catch (err) {

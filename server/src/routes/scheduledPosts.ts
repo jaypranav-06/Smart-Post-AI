@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createScheduledPost, getScheduledPosts, deleteScheduledPost } from '../controllers/scheduledPostController';
+import { createScheduledPost, getScheduledPosts, updateScheduledPost, deleteScheduledPost } from '../controllers/scheduledPostController';
 import { requireAuth } from '../middleware/auth';
 import { validateIdParam } from '../middleware/validateId';
 
@@ -12,6 +12,7 @@ router.use(requireAuth);
 
 router.post('/', createScheduledPost);
 router.get('/', getScheduledPosts);
+router.patch('/:id', updateScheduledPost);
 router.delete('/:id', deleteScheduledPost);
 
 export default router;

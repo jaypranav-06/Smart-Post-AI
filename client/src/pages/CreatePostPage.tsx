@@ -12,6 +12,9 @@ const PLATFORM_OPTIONS: { value: Platform; label: string; desc: string; max: num
   { value: 'facebook', label: 'Facebook', desc: 'Conversational, longer form', max: 5000 },
 ];
 
+// Matches the server's cap on captions sent back as "already suggested".
+const MAX_OPTIONS = 12;
+
 function getLocalMinDateTime(): string {
   const d = new Date(Date.now() + 60000);
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -23,13 +26,19 @@ export default function CreatePostPage() {
   const [briefs, setBriefs] = useState<BusinessBrief[]>([]);
   const [brief, setBrief] = useState<BusinessBrief | null>(null);
   const [briefLoading, setBriefLoading] = useState(true);
-  const [platform, setPlatform] = useState<Platform>('instagram');
+  const [platforms, setPlatforms] = useState<Platform[]>(['instagram']);
   const [text, setText] = useState('');
-  const [generating, setGenerating] = useState(false);
+  // 'new' replaces the list, 'more' adds to it; null when idle.
+  const [generating, setGenerating] = useState<'new' | 'more' | null>(null);
   const [options, setOptions] = useState<string[]>([]);
+  // Which generated caption is being edited; its edits stay in `options` so switching never loses them.
+  const [selectedOption, setSelectedOption] = useState<number | null>(null);
+  // The idea the current list was generated from, reused when asking for more.
+  const [ideaRef, setIdeaRef] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<Post | null>(null);
+  // One saved post per selected platform (Instagram and Facebook share the same text).
+  const [saved, setSaved] = useState<Post[] | null>(null);
 
   const [copied, setCopied] = useState(false);
   const [scheduledAt, setScheduledAt] = useState('');
@@ -49,7 +58,20 @@ export default function CreatePostPage() {
       .finally(() => setBriefLoading(false));
   }, []);
 
-  const limit = PLATFORM_OPTIONS.find((o) => o.value === platform)!.max;
+  // With both platforms on, the stricter (Instagram) limit applies so the text fits both.
+  const limit = Math.min(...PLATFORM_OPTIONS.filter((o) => platforms.includes(o.value)).map((o) => o.max));
+  // Instagram's caption style suits both platforms, so use it whenever Instagram is selected.
+  const generationPlatform: Platform = platforms.includes('instagram') ? 'instagram' : 'facebook';
+
+  function togglePlatform(value: Platform) {
+    setPlatforms((prev) => {
+      if (prev.includes(value)) {
+        // Keep at least one platform selected.
+        return prev.length > 1 ? prev.filter((p) => p !== value) : prev;
+      }
+      return PLATFORM_OPTIONS.map((o) => o.value).filter((v) => v === value || prev.includes(v));
+    });
+  }
 
   function resetSaved() {
     setSaved(null);
@@ -60,16 +82,43 @@ export default function CreatePostPage() {
     setConfirmingDiscard(false);
   }
 
-  async function handleGenerate() {
+  async function handleGenerate(mode: 'new' | 'more') {
     if (!brief) return;
     setError(null);
-    setGenerating(true);
+    setGenerating(mode);
     try {
-      setOptions(await generatePosts({ brief_id: brief.id, platform, idea: text.trim() }));
+      // For "more", the idea is the text the user started from, not the caption being edited.
+      const idea = mode === 'more' ? ideaRef : text.trim();
+      const fresh = await generatePosts({
+        brief_id: brief.id,
+        platform: generationPlatform,
+        idea,
+        avoid: mode === 'more' ? options : [],
+      });
+      if (mode === 'more') {
+        setOptions((prev) => [...prev, ...fresh].slice(0, MAX_OPTIONS));
+      } else {
+        setIdeaRef(idea);
+        setOptions(fresh.slice(0, MAX_OPTIONS));
+        setSelectedOption(null);
+      }
     } catch (err: unknown) {
       setError(apiErrorMessage(err, 'Could not generate captions. Please try again.'));
     } finally {
-      setGenerating(false);
+      setGenerating(null);
+    }
+  }
+
+  function selectOption(i: number) {
+    setSelectedOption(i);
+    setText(options[i].slice(0, limit));
+  }
+
+  // Keeps the Post box and the selected caption card in step, whichever one is edited.
+  function updateText(value: string) {
+    setText(value);
+    if (selectedOption !== null) {
+      setOptions((prev) => prev.map((o, i) => (i === selectedOption ? value : o)));
     }
   }
 
@@ -83,10 +132,13 @@ export default function CreatePostPage() {
     }
     setSaving(true);
     try {
-      const post = await createPost({ brief_id: brief.id, platform, text: text.trim() });
+      const body = text.trim();
+      const posts = await Promise.all(platforms.map((platform) => createPost({ brief_id: brief.id, platform, text: body })));
       resetSaved();
-      setSaved(post);
+      setSaved(posts);
       setText('');
+      setOptions([]);
+      setSelectedOption(null);
     } catch (err: unknown) {
       setError(apiErrorMessage(err, 'Could not save the post. Please try again.'));
     } finally {
@@ -97,7 +149,7 @@ export default function CreatePostPage() {
   async function handleCopy() {
     if (!saved) return;
     try {
-      await navigator.clipboard.writeText(saved.variations[0]);
+      await navigator.clipboard.writeText(saved[0].variations[0]);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -119,7 +171,9 @@ export default function CreatePostPage() {
     setScheduling(true);
     setScheduleError(null);
     try {
-      await schedulePost({ post_id: saved.id, platform: saved.platform, variation_index: 0, scheduled_at: when.toISOString() });
+      await Promise.all(
+        saved.map((post) => schedulePost({ post_id: post.id, platform: post.platform, variation_index: 0, scheduled_at: when.toISOString() })),
+      );
       setScheduled(true);
     } catch (err: unknown) {
       const raw = apiErrorMessage(err, '');
@@ -135,7 +189,7 @@ export default function CreatePostPage() {
     setDiscarding(true);
     setError(null);
     try {
-      await deletePost(saved.id);
+      await Promise.all(saved.map((post) => deletePost(post.id)));
       resetSaved();
     } catch {
       setError('Failed to delete post.');
@@ -210,25 +264,37 @@ export default function CreatePostPage() {
       <form onSubmit={handleSave} className="space-y-5 mb-10">
         {/* Platform */}
         <div>
-          <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Platform</label>
+          <p className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Platforms</p>
           <div className="grid grid-cols-2 gap-3">
-            {PLATFORM_OPTIONS.map((opt) => (
-              <label
-                key={opt.value}
-                className={`flex flex-col gap-0.5 cursor-pointer rounded-xl border p-4 transition-all ${
-                  platform === opt.value
-                    ? 'border-blue-500/60 bg-blue-500/10 shadow-lg shadow-blue-500/5'
-                    : 'border-white/8 bg-white/3 hover:border-white/20'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <input type="radio" name="platform" value={opt.value} checked={platform === opt.value} onChange={() => setPlatform(opt.value)} className="accent-blue-500" />
-                  <span className="text-sm font-semibold text-white">{opt.label}</span>
-                </div>
-                <span className="text-xs text-gray-500 ml-5">{opt.desc}</span>
-              </label>
-            ))}
+            {PLATFORM_OPTIONS.map((opt) => {
+              const on = platforms.includes(opt.value);
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
+                  onClick={() => togglePlatform(opt.value)}
+                  className={`flex items-start justify-between gap-3 text-left rounded-xl border p-4 transition-all ${
+                    on
+                      ? 'border-blue-500/60 bg-blue-500/10 shadow-lg shadow-blue-500/5'
+                      : 'border-white/8 bg-white/3 hover:border-white/20'
+                  }`}
+                >
+                  <span className="flex flex-col gap-0.5">
+                    <span className="text-sm font-semibold text-white">{opt.label}</span>
+                    <span className="text-xs text-gray-500">{opt.desc}</span>
+                  </span>
+                  <span className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${on ? 'bg-blue-600' : 'bg-white/15'}`}>
+                    <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-4' : 'translate-x-0.5'}`} />
+                  </span>
+                </button>
+              );
+            })}
           </div>
+          {platforms.length > 1 && (
+            <p className="text-xs text-gray-500 mt-2">Posting to both Instagram and Facebook (Meta). The 2200-character Instagram limit applies.</p>
+          )}
         </div>
 
         {/* Post text */}
@@ -238,7 +304,7 @@ export default function CreatePostPage() {
             id="post-text"
             rows={7}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => updateText(e.target.value)}
             maxLength={limit}
             className="w-full bg-white/3 border border-white/8 text-white placeholder-gray-600 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/30 transition resize-y"
             placeholder="e.g. Fresh sourdough is out of the oven. Come in before 9 am for a warm slice!"
@@ -252,26 +318,56 @@ export default function CreatePostPage() {
 
         <button
           type="button"
-          onClick={handleGenerate}
-          disabled={generating || saving}
+          onClick={() => handleGenerate('new')}
+          disabled={generating !== null || saving}
           className="w-full rounded-lg py-3 text-sm font-semibold text-blue-400 border border-blue-500/30 bg-blue-600/10 hover:bg-blue-600/20 transition-colors disabled:opacity-50"
         >
-          {generating ? 'Generating…' : 'Generate captions & hashtags'}
+          {generating === 'new' ? 'Generating…' : options.length > 0 ? 'Start over with new captions' : 'Generate captions & hashtags'}
         </button>
 
         {options.length > 0 && (
           <div className="space-y-2">
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Pick one to edit</p>
-            {options.map((o, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => { setText(o.slice(0, limit)); setOptions([]); }}
-                className="block w-full text-left whitespace-pre-wrap rounded-xl border border-white/8 bg-white/3 hover:border-blue-500/40 px-4 py-3 text-sm text-gray-300"
-              >
-                {o}
-              </button>
-            ))}
+            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+              {selectedOption === null ? 'Pick one to edit' : 'Editing the selected caption. Pick another any time.'}
+            </p>
+            {options.map((o, i) =>
+              i === selectedOption ? (
+                <div key={i} className="rounded-xl border border-blue-500/60 bg-blue-500/10 px-4 py-3">
+                  <p className="text-[11px] font-semibold text-blue-400 uppercase tracking-wider mb-1.5">Option {i + 1} · selected</p>
+                  <textarea
+                    aria-label={`Edit caption option ${i + 1}`}
+                    rows={6}
+                    value={text}
+                    onChange={(e) => updateText(e.target.value)}
+                    maxLength={limit}
+                    autoFocus
+                    className="w-full bg-transparent text-sm text-white leading-relaxed resize-y focus:outline-none"
+                  />
+                </div>
+              ) : (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => selectOption(i)}
+                  className="block w-full text-left whitespace-pre-wrap rounded-xl border border-white/8 bg-white/3 hover:border-blue-500/40 px-4 py-3 text-sm text-gray-300"
+                >
+                  <span className="block text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Option {i + 1}</span>
+                  {o}
+                </button>
+              ),
+            )}
+            <button
+              type="button"
+              onClick={() => handleGenerate('more')}
+              disabled={generating !== null || saving || options.length >= MAX_OPTIONS}
+              className="w-full rounded-xl border border-dashed border-white/15 py-2.5 text-sm font-semibold text-gray-300 hover:border-blue-500/40 hover:text-blue-400 transition-colors disabled:opacity-50"
+            >
+              {generating === 'more'
+                ? 'Generating more…'
+                : options.length >= MAX_OPTIONS
+                  ? `Maximum of ${MAX_OPTIONS} options reached`
+                  : '+ More options'}
+            </button>
           </div>
         )}
 
@@ -293,11 +389,11 @@ export default function CreatePostPage() {
       {saved && (
         <div>
           <div className="flex items-center gap-3 mb-4">
-            <p className="text-xs text-gray-500 uppercase tracking-widest font-semibold">{saved.platform} · saved</p>
+            <p className="text-xs text-gray-500 uppercase tracking-widest font-semibold">{saved.map((p) => p.platform).join(' + ')} · saved</p>
             <div className="flex-1 h-px bg-white/5" />
             {confirmingDiscard ? (
               <span className="ml-1 inline-flex items-center gap-2 text-xs">
-                <span className="text-gray-400">Delete this post?</span>
+                <span className="text-gray-400">{saved.length > 1 ? 'Delete these posts?' : 'Delete this post?'}</span>
                 <button onClick={handleDiscard} disabled={discarding} className="text-red-400 hover:text-red-300 disabled:opacity-50 font-semibold">
                   {discarding ? 'Deleting…' : 'Yes, delete'}
                 </button>
@@ -319,7 +415,7 @@ export default function CreatePostPage() {
 
           <div className="bg-white/3 border border-white/8 rounded-2xl p-5">
             <div className="flex items-start gap-4 mb-4">
-              <p className="text-sm text-gray-300 whitespace-pre-wrap flex-1 leading-relaxed">{saved.variations[0]}</p>
+              <p className="text-sm text-gray-300 whitespace-pre-wrap flex-1 leading-relaxed">{saved[0].variations[0]}</p>
               <button
                 onClick={handleCopy}
                 className={`shrink-0 text-xs font-semibold px-3 py-1.5 rounded-lg transition-all ${
@@ -334,7 +430,7 @@ export default function CreatePostPage() {
 
             {!scheduled ? (
               <div className="rounded-xl border border-white/8 bg-white/3 px-4 py-3">
-                <p className="text-xs font-bold text-gray-400 mb-2">Schedule this post</p>
+                <p className="text-xs font-bold text-gray-400 mb-2">{saved.length > 1 ? 'Schedule on both platforms' : 'Schedule this post'}</p>
                 <div className="flex gap-2">
                   <input
                     type="datetime-local"
@@ -354,6 +450,7 @@ export default function CreatePostPage() {
                 {scheduleError && (
                   <p className="text-xs text-red-400 mt-2 bg-red-500/10 border border-red-500/20 rounded-lg px-2.5 py-1.5">{scheduleError}</p>
                 )}
+                <p className="text-[11px] text-amber-400/80 mt-2">Demo mode: scheduled posts are simulated and not really published to Facebook or Instagram.</p>
               </div>
             ) : (
               <div className="rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-3">

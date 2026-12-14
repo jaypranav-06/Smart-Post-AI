@@ -87,6 +87,44 @@ export async function getScheduledPosts(req: Request, res: Response, next: NextF
   }
 }
 
+const updateSchema = z.object({
+  scheduled_at: z.string().datetime({ message: 'scheduled_at must be a valid ISO 8601 datetime' }),
+});
+
+// Moves a still-pending scheduled post to a new future time.
+export async function updateScheduledPost(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const userId = req.user!.id;
+    const { id } = req.params;
+    const data = updateSchema.parse(req.body);
+
+    if (new Date(data.scheduled_at) <= new Date()) {
+      res.status(400).json({ error: 'scheduled_at must be in the future' });
+      return;
+    }
+
+    const existing = await db('scheduled_posts').where({ id, user_id: userId }).first();
+    if (!existing) {
+      res.status(404).json({ error: 'Scheduled post not found' });
+      return;
+    }
+
+    // The status check is repeated in the update so a post the scheduler publishes meanwhile is never moved.
+    const [updated] = await db('scheduled_posts')
+      .where({ id, user_id: userId, status: 'pending' })
+      .update({ scheduled_at: data.scheduled_at })
+      .returning('*');
+    if (!updated) {
+      res.status(400).json({ error: 'Only pending posts can be rescheduled' });
+      return;
+    }
+
+    res.json({ scheduled_post: updated });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function deleteScheduledPost(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const userId = req.user!.id;

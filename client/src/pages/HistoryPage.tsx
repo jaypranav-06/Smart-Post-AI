@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getPosts, deletePost, type Post } from '../api/posts';
+import { getPosts, deletePost, type Post, type PostSchedule } from '../api/posts';
+import { schedulePost, rescheduleScheduledPost } from '../api/schedule';
+import { apiErrorMessage } from '../lib/apiError';
 import { PAGE_SIZE } from '../api/pagination';
 import LoadMore from '../components/ui/LoadMore';
 import PageShell from '../components/layout/PageShell';
@@ -12,6 +14,33 @@ function formatDateTime(iso: string): string {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '—';
   return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function getLocalMinDateTime(): string {
+  const d = new Date(Date.now() + 60000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+// ISO time → the value a datetime-local input expects, in the user's local time.
+function toLocalInput(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+// Shared check for the schedule and reschedule pickers; returns an error message or the chosen time.
+function parseFutureTime(value: string): { error: string } | { when: Date } {
+  if (!value) return { error: 'Please choose a date and time.' };
+  const when = new Date(value);
+  if (Number.isNaN(when.getTime()) || when.getTime() <= Date.now()) return { error: 'Please choose a time in the future.' };
+  return { when };
+}
+
+function friendlyScheduleError(err: unknown, fallback: string): string {
+  const raw = apiErrorMessage(err, '');
+  // Never surface raw backend field names (e.g. "scheduled_at must be ...") to users.
+  return raw && /scheduled_at/.test(raw) ? 'Please choose a time in the future.' : raw || fallback;
 }
 
 export default function HistoryPage() {
@@ -87,7 +116,7 @@ export default function HistoryPage() {
     `px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${filter === f ? 'bg-white/8 text-white' : 'text-gray-500 hover:text-gray-300'}`;
 
   return (
-    <PageShell currentPage="History" back eyebrow="Library" title="Your posts" description="Everything you have written. Copy a post or clear out the ones you don't need.">
+    <PageShell currentPage="History" back eyebrow="Library" title="Your posts" description="Everything you have written. Copy or schedule a post, or clear out the ones you don't need.">
         <div className="flex gap-1 mb-6 p-1 bg-white/3 border border-white/8 rounded-xl w-fit" role="tablist" aria-label="Filter by platform">
           {(['all', 'instagram', 'facebook'] as Filter[]).map((f) => (
             <button key={f} role="tab" aria-selected={filter === f} className={`${chip(f)} capitalize`} onClick={() => changeFilter(f)}>
@@ -136,7 +165,7 @@ export default function HistoryPage() {
           <>
             <ul className="space-y-3">
               {posts.map((post) => (
-                <PostEntry key={post.id} post={post} onDelete={handleDelete} />
+                <PostEntry key={post.id} post={post} onDelete={handleDelete} onScheduled={() => navigate('/schedule')} />
               ))}
             </ul>
             <LoadMore shown={posts.length} total={total} loading={loadingMore} onClick={loadMore} />
@@ -146,8 +175,39 @@ export default function HistoryPage() {
   );
 }
 
-function PostEntry({ post, onDelete }: { post: Post; onDelete: (id: number) => Promise<void> }) {
+function PostEntry({ post, onDelete, onScheduled }: { post: Post; onDelete: (id: number) => Promise<void>; onScheduled: () => void }) {
   const [expanded, setExpanded] = useState(false);
+  // Index of the caption whose schedule picker is open, if any.
+  const [schedulingIndex, setSchedulingIndex] = useState<number | null>(null);
+  const [scheduledAt, setScheduledAt] = useState('');
+  const [scheduling, setScheduling] = useState(false);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
+
+  function openSchedule(index: number) {
+    setSchedulingIndex((cur) => (cur === index ? null : index));
+    setScheduledAt('');
+    setScheduleError(null);
+  }
+
+  async function handleSchedule(index: number) {
+    const parsed = parseFutureTime(scheduledAt);
+    if ('error' in parsed) {
+      setScheduleError(parsed.error);
+      return;
+    }
+    setScheduling(true);
+    setScheduleError(null);
+    try {
+      await schedulePost({ post_id: post.id, platform: post.platform, variation_index: index, scheduled_at: parsed.when.toISOString() });
+      onScheduled();
+    } catch (err: unknown) {
+      setScheduleError(friendlyScheduleError(err, 'Failed to schedule post. Please try again.'));
+      setScheduling(false);
+    }
+  }
+
+  // Kept locally so a reschedule shows straight away without reloading the list.
+  const [schedules, setSchedules] = useState<PostSchedule[]>(post.schedules ?? []);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [copied, setCopied] = useState<number | null>(null);
@@ -184,15 +244,65 @@ function PostEntry({ post, onDelete }: { post: Post; onDelete: (id: number) => P
 
       <div className="space-y-3">
         {shown.map((text, i) => (
-          <div key={i} className="flex items-start gap-3">
-            <span className="text-[10px] font-bold text-gray-600 mt-1 w-4 shrink-0">{String(i + 1).padStart(2, '0')}</span>
-            <p className={`text-sm text-gray-300 leading-relaxed flex-1 whitespace-pre-line ${expanded ? '' : 'line-clamp-3'}`}>{text}</p>
-            <button
-              onClick={() => copy(text, i)}
-              className="text-xs text-gray-500 hover:text-white transition-colors shrink-0 px-2 py-1 rounded-md border border-white/10"
-            >
-              {copied === i ? <span className="inline-flex items-center gap-1"><Icon name="check" className="h-3.5 w-3.5" />Copied</span> : 'Copy'}
-            </button>
+          <div key={i}>
+            <div className="flex items-start gap-3">
+              <span className="text-[10px] font-bold text-gray-600 mt-1 w-4 shrink-0">{String(i + 1).padStart(2, '0')}</span>
+              <p className={`text-sm text-gray-300 leading-relaxed flex-1 whitespace-pre-line ${expanded ? '' : 'line-clamp-3'}`}>{text}</p>
+              <div className="flex shrink-0 gap-1.5">
+                <button
+                  onClick={() => copy(text, i)}
+                  className="text-xs text-gray-500 hover:text-white transition-colors px-2 py-1 rounded-md border border-white/10"
+                >
+                  {copied === i ? <span className="inline-flex items-center gap-1"><Icon name="check" className="h-3.5 w-3.5" />Copied</span> : 'Copy'}
+                </button>
+                <button
+                  onClick={() => openSchedule(i)}
+                  aria-expanded={schedulingIndex === i}
+                  className={`text-xs transition-colors px-2 py-1 rounded-md border ${
+                    schedulingIndex === i
+                      ? 'border-blue-500/40 bg-blue-600/15 text-blue-400'
+                      : 'border-blue-500/30 text-blue-400 hover:bg-blue-600/15'
+                  }`}
+                >
+                  Schedule
+                </button>
+              </div>
+            </div>
+
+            {schedules.filter((s) => s.variation_index === i).map((s) => (
+              <ScheduleBadge
+                key={s.id}
+                schedule={s}
+                onRescheduled={(updated) => setSchedules((prev) => prev.map((x) => (x.id === updated.id ? updated : x)))}
+              />
+            ))}
+
+            {schedulingIndex === i && (
+              <div className="mt-3 ml-7 rounded-xl border border-white/8 bg-white/3 px-4 py-3">
+                <p className="text-xs font-bold text-gray-400 mb-2">Schedule on <span className="capitalize">{post.platform}</span></p>
+                <div className="flex gap-2">
+                  <input
+                    type="datetime-local"
+                    aria-label="Date and time to publish"
+                    value={scheduledAt}
+                    onChange={(e) => { setScheduledAt(e.target.value); setScheduleError(null); }}
+                    min={getLocalMinDateTime()}
+                    className="flex-1 min-w-0 bg-white/5 border border-white/10 text-white text-xs rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/30 transition [color-scheme:dark]"
+                  />
+                  <button
+                    onClick={() => handleSchedule(i)}
+                    disabled={scheduling}
+                    className="text-xs font-semibold px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-500 transition-colors disabled:opacity-50"
+                  >
+                    {scheduling ? 'Scheduling…' : 'Confirm'}
+                  </button>
+                </div>
+                {scheduleError && (
+                  <p role="alert" className="text-xs text-red-400 mt-2 bg-red-500/10 border border-red-500/20 rounded-lg px-2.5 py-1.5">{scheduleError}</p>
+                )}
+                <p className="text-[11px] text-amber-400/80 mt-2">Demo mode: scheduled posts are simulated and not really published to Facebook or Instagram.</p>
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -223,5 +333,89 @@ function PostEntry({ post, onDelete }: { post: Post; onDelete: (id: number) => P
         )}
       </div>
     </li>
+  );
+}
+
+const BADGE: Record<PostSchedule['status'], { label: string; cls: string }> = {
+  pending: { label: 'Scheduled', cls: 'border-yellow-500/30 bg-yellow-500/10 text-yellow-400' },
+  sent: { label: 'Published', cls: 'border-green-500/30 bg-green-500/10 text-green-400' },
+  failed: { label: 'Failed', cls: 'border-red-500/30 bg-red-500/10 text-red-400' },
+};
+
+// One schedule of a caption: its status and time, with an inline editor for the time while it is still pending.
+function ScheduleBadge({ schedule, onRescheduled }: { schedule: PostSchedule; onRescheduled: (s: PostSchedule) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const badge = BADGE[schedule.status];
+
+  function startEdit() {
+    setValue(toLocalInput(schedule.scheduled_at));
+    setError(null);
+    setEditing(true);
+  }
+
+  async function save() {
+    const parsed = parseFutureTime(value);
+    if ('error' in parsed) {
+      setError(parsed.error);
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const updated = await rescheduleScheduledPost(schedule.id, parsed.when.toISOString());
+      onRescheduled({ ...schedule, scheduled_at: updated.scheduled_at });
+      setEditing(false);
+    } catch (err: unknown) {
+      setError(friendlyScheduleError(err, 'Could not change the time. Please try again.'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="mt-2 ml-7">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-semibold ${badge.cls}`}>
+          {badge.label} · <span className="ml-1 capitalize">{schedule.platform}</span>
+        </span>
+        <span className="text-gray-400">{formatDateTime(schedule.scheduled_at)}</span>
+        {schedule.status === 'pending' && !editing && (
+          <button onClick={startEdit} className="font-semibold text-blue-400 hover:text-blue-300">
+            Edit time
+          </button>
+        )}
+      </div>
+
+      {editing && (
+        <div className="mt-2 rounded-xl border border-white/8 bg-white/3 px-4 py-3">
+          <div className="flex gap-2">
+            <input
+              type="datetime-local"
+              aria-label="New date and time to publish"
+              value={value}
+              onChange={(e) => { setValue(e.target.value); setError(null); }}
+              min={getLocalMinDateTime()}
+              className="flex-1 min-w-0 bg-white/5 border border-white/10 text-white text-xs rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/30 transition [color-scheme:dark]"
+            />
+            <button
+              onClick={save}
+              disabled={saving}
+              className="text-xs font-semibold px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-500 transition-colors disabled:opacity-50"
+            >
+              {saving ? 'Saving…' : 'Save'}
+            </button>
+            <button onClick={() => setEditing(false)} disabled={saving} className="text-xs text-gray-500 hover:text-white px-2">
+              Cancel
+            </button>
+          </div>
+          {error && (
+            <p role="alert" className="text-xs text-red-400 mt-2 bg-red-500/10 border border-red-500/20 rounded-lg px-2.5 py-1.5">{error}</p>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
