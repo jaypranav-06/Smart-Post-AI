@@ -6,6 +6,7 @@ import { schedulePost } from '../api/schedule';
 import PageShell from '../components/layout/PageShell';
 import { apiErrorMessage } from '../lib/apiError';
 import Icon from '../components/ui/Icon';
+import DateTimePicker from '../components/ui/DateTimePicker';
 
 const PLATFORM_OPTIONS: { value: Platform; label: string; desc: string; max: number }[] = [
   { value: 'instagram', label: 'Instagram', desc: 'Emoji-friendly, max 2200 chars', max: 2200 },
@@ -14,12 +15,6 @@ const PLATFORM_OPTIONS: { value: Platform; label: string; desc: string; max: num
 
 // Matches the server's cap on captions sent back as "already suggested".
 const MAX_OPTIONS = 12;
-
-function getLocalMinDateTime(): string {
-  const d = new Date(Date.now() + 60000);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 
 export default function CreatePostPage() {
   const navigate = useNavigate();
@@ -431,14 +426,8 @@ export default function CreatePostPage() {
             {!scheduled ? (
               <div className="rounded-xl border border-white/8 bg-white/3 px-4 py-3">
                 <p className="text-xs font-bold text-gray-400 mb-2">{saved.length > 1 ? 'Schedule on both platforms' : 'Schedule this post'}</p>
-                <div className="flex gap-2">
-                  <input
-                    type="datetime-local"
-                    value={scheduledAt}
-                    onChange={(e) => { setScheduledAt(e.target.value); setScheduleError(null); }}
-                    min={getLocalMinDateTime()}
-                    className="flex-1 bg-white/5 border border-white/10 text-white text-xs rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/30 transition [color-scheme:dark]"
-                  />
+                <DateTimePicker value={scheduledAt} onChange={(v) => { setScheduledAt(v); setScheduleError(null); }} />
+                <div className="mt-3 flex justify-end gap-2">
                   <button
                     onClick={handleSchedule}
                     disabled={scheduling}

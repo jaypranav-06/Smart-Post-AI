@@ -1,11 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getScheduledPosts, cancelScheduledPost, type ScheduledPost } from '../api/schedule';
+import { getScheduledPosts, cancelScheduledPost, rescheduleScheduledPost, type ScheduledPost } from '../api/schedule';
+import { toLocalInput, parseFutureTime, friendlyScheduleError } from '../lib/scheduleTime';
 import { PAGE_SIZE } from '../api/pagination';
 import LoadMore from '../components/ui/LoadMore';
 import { getPublishLog, type PublishLogEntry } from '../api/publishLog';
 import PageShell from '../components/layout/PageShell';
 import Icon from '../components/ui/Icon';
+import DateTimePicker from '../components/ui/DateTimePicker';
 
 const STATUS_STYLES: Record<string, { bg: string; text: string; border: string; label: string }> = {
   pending: { bg: 'bg-yellow-500/10', text: 'text-yellow-400', border: 'border-yellow-500/30', label: 'Scheduled' },
@@ -107,6 +109,15 @@ export default function SchedulePage() {
     }
   }
 
+  // Keeps the upcoming queue in time order after a post is moved.
+  function handleRescheduled(updated: ScheduledPost) {
+    setUpcoming((prev) =>
+      prev
+        .map((p) => (p.id === updated.id ? { ...p, scheduled_at: updated.scheduled_at } : p))
+        .sort((x, y) => new Date(x.scheduled_at).getTime() - new Date(y.scheduled_at).getTime() || x.id - y.id),
+    );
+  }
+
   const tabCls = (t: Tab) =>
     `px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
       tab === t
@@ -162,6 +173,7 @@ export default function SchedulePage() {
             past={past}
             pastTotal={pastTotal}
             onCancel={handleCancel}
+            onRescheduled={handleRescheduled}
             cancelling={cancelling}
             onCreate={() => navigate('/create')}
             onLoadMorePast={() => void loadMore('past')}
@@ -175,13 +187,14 @@ export default function SchedulePage() {
 }
 
 function QueueTab({
-  upcoming, upcomingTotal, past, pastTotal, onCancel, cancelling, onCreate, onLoadMorePast, loadingMorePast,
+  upcoming, upcomingTotal, past, pastTotal, onCancel, onRescheduled, cancelling, onCreate, onLoadMorePast, loadingMorePast,
 }: {
   upcoming: ScheduledPost[];
   upcomingTotal: number;
   past: ScheduledPost[];
   pastTotal: number;
   onCancel: (id: number) => void;
+  onRescheduled: (post: ScheduledPost) => void;
   cancelling: number | null;
   onCreate: () => void;
   onLoadMorePast: () => void;
@@ -210,7 +223,7 @@ function QueueTab({
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-3">Upcoming</p>
           <div className="space-y-3">
             {upcoming.map((post) => (
-              <PostCard key={post.id} post={post} onCancel={onCancel} cancelling={cancelling} />
+              <PostCard key={post.id} post={post} onCancel={onCancel} onRescheduled={onRescheduled} cancelling={cancelling} />
             ))}
           </div>
           {upcomingTotal > upcoming.length && (
@@ -223,7 +236,7 @@ function QueueTab({
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-3">Past</p>
           <div className="space-y-3">
             {past.map((post) => (
-              <PostCard key={post.id} post={post} onCancel={onCancel} cancelling={cancelling} />
+              <PostCard key={post.id} post={post} onCancel={onCancel} onRescheduled={onRescheduled} cancelling={cancelling} />
             ))}
           </div>
           <LoadMore shown={past.length} total={pastTotal} loading={loadingMorePast} onClick={onLoadMorePast} />
@@ -288,13 +301,43 @@ function PublishedTab({ log, total, onLoadMore, loadingMore }: { log: PublishLog
 function PostCard({
   post,
   onCancel,
+  onRescheduled,
   cancelling,
 }: {
   post: ScheduledPost;
   onCancel: (id: number) => void;
+  onRescheduled: (post: ScheduledPost) => void;
   cancelling: number | null;
 }) {
   const style = STATUS_STYLES[post.status] ?? STATUS_STYLES.pending;
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  function startEdit() {
+    setValue(toLocalInput(post.scheduled_at));
+    setEditError(null);
+    setEditing(true);
+  }
+
+  async function save() {
+    const parsed = parseFutureTime(value);
+    if ('error' in parsed) {
+      setEditError(parsed.error);
+      return;
+    }
+    setSaving(true);
+    setEditError(null);
+    try {
+      onRescheduled(await rescheduleScheduledPost(post.id, parsed.when.toISOString()));
+      setEditing(false);
+    } catch (err: unknown) {
+      setEditError(friendlyScheduleError(err, 'Could not change the time. It may have just been published. Refresh to see its status.'));
+    } finally {
+      setSaving(false);
+    }
+  }
   const variation = post.variations?.[post.variation_index] ?? '';
 
   return (
@@ -315,14 +358,43 @@ function PostCard({
         </p>
       )}
 
+      {post.status === 'pending' && editing && (
+        <div className="mb-3 rounded-xl border border-white/8 bg-white/3 px-4 py-3">
+          <p className="text-xs font-bold text-gray-400 mb-2">New publish time</p>
+          <DateTimePicker value={value} onChange={(v) => { setValue(v); setEditError(null); }} />
+          <div className="mt-3 flex justify-end gap-2">
+            <button
+              onClick={save}
+              disabled={saving}
+              className="text-xs font-semibold px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-500 transition-colors disabled:opacity-50"
+            >
+              {saving ? 'Saving…' : 'Save'}
+            </button>
+            <button onClick={() => setEditing(false)} disabled={saving} className="text-xs text-gray-500 hover:text-white px-2">
+              Close
+            </button>
+          </div>
+          {editError && (
+            <p role="alert" className="text-xs text-red-400 mt-2 bg-red-500/10 border border-red-500/20 rounded-lg px-2.5 py-1.5">{editError}</p>
+          )}
+        </div>
+      )}
+
       {post.status === 'pending' && (
-        <button
-          onClick={() => onCancel(post.id)}
-          disabled={cancelling === post.id}
-          className="text-xs text-gray-500 hover:text-red-400 transition-colors disabled:opacity-50 font-medium"
-        >
-          {cancelling === post.id ? 'Cancelling…' : 'Cancel'}
-        </button>
+        <div className="flex items-center gap-4">
+          {!editing && (
+            <button onClick={startEdit} className="text-xs font-semibold text-blue-400 hover:text-blue-300 transition-colors">
+              Edit time
+            </button>
+          )}
+          <button
+            onClick={() => onCancel(post.id)}
+            disabled={cancelling === post.id || saving}
+            className="text-xs text-gray-500 hover:text-red-400 transition-colors disabled:opacity-50 font-medium"
+          >
+            {cancelling === post.id ? 'Cancelling…' : 'Cancel'}
+          </button>
+        </div>
       )}
     </div>
   );

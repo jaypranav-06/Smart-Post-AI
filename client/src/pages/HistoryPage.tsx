@@ -2,11 +2,12 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getPosts, deletePost, type Post, type PostSchedule } from '../api/posts';
 import { schedulePost, rescheduleScheduledPost } from '../api/schedule';
-import { apiErrorMessage } from '../lib/apiError';
+import { toLocalInput, parseFutureTime, friendlyScheduleError } from '../lib/scheduleTime';
 import { PAGE_SIZE } from '../api/pagination';
 import LoadMore from '../components/ui/LoadMore';
 import PageShell from '../components/layout/PageShell';
 import Icon from '../components/ui/Icon';
+import DateTimePicker from '../components/ui/DateTimePicker';
 
 type Filter = 'all' | 'instagram' | 'facebook';
 
@@ -14,33 +15,6 @@ function formatDateTime(iso: string): string {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '—';
   return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-}
-
-function getLocalMinDateTime(): string {
-  const d = new Date(Date.now() + 60000);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-// ISO time → the value a datetime-local input expects, in the user's local time.
-function toLocalInput(iso: string): string {
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-// Shared check for the schedule and reschedule pickers; returns an error message or the chosen time.
-function parseFutureTime(value: string): { error: string } | { when: Date } {
-  if (!value) return { error: 'Please choose a date and time.' };
-  const when = new Date(value);
-  if (Number.isNaN(when.getTime()) || when.getTime() <= Date.now()) return { error: 'Please choose a time in the future.' };
-  return { when };
-}
-
-function friendlyScheduleError(err: unknown, fallback: string): string {
-  const raw = apiErrorMessage(err, '');
-  // Never surface raw backend field names (e.g. "scheduled_at must be ...") to users.
-  return raw && /scheduled_at/.test(raw) ? 'Please choose a time in the future.' : raw || fallback;
 }
 
 export default function HistoryPage() {
@@ -280,15 +254,8 @@ function PostEntry({ post, onDelete, onScheduled }: { post: Post; onDelete: (id:
             {schedulingIndex === i && (
               <div className="mt-3 ml-7 rounded-xl border border-white/8 bg-white/3 px-4 py-3">
                 <p className="text-xs font-bold text-gray-400 mb-2">Schedule on <span className="capitalize">{post.platform}</span></p>
-                <div className="flex gap-2">
-                  <input
-                    type="datetime-local"
-                    aria-label="Date and time to publish"
-                    value={scheduledAt}
-                    onChange={(e) => { setScheduledAt(e.target.value); setScheduleError(null); }}
-                    min={getLocalMinDateTime()}
-                    className="flex-1 min-w-0 bg-white/5 border border-white/10 text-white text-xs rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/30 transition [color-scheme:dark]"
-                  />
+                <DateTimePicker value={scheduledAt} onChange={(v) => { setScheduledAt(v); setScheduleError(null); }} />
+                <div className="mt-3 flex justify-end gap-2">
                   <button
                     onClick={() => handleSchedule(i)}
                     disabled={scheduling}
@@ -391,15 +358,8 @@ function ScheduleBadge({ schedule, onRescheduled }: { schedule: PostSchedule; on
 
       {editing && (
         <div className="mt-2 rounded-xl border border-white/8 bg-white/3 px-4 py-3">
-          <div className="flex gap-2">
-            <input
-              type="datetime-local"
-              aria-label="New date and time to publish"
-              value={value}
-              onChange={(e) => { setValue(e.target.value); setError(null); }}
-              min={getLocalMinDateTime()}
-              className="flex-1 min-w-0 bg-white/5 border border-white/10 text-white text-xs rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/30 transition [color-scheme:dark]"
-            />
+          <DateTimePicker value={value} onChange={(v) => { setValue(v); setError(null); }} />
+          <div className="mt-3 flex justify-end gap-2">
             <button
               onClick={save}
               disabled={saving}
