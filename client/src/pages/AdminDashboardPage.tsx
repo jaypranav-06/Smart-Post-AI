@@ -48,14 +48,9 @@ function AiUsageSection({ usage }: { usage: AiUsageStats }) {
           No AI calls recorded yet. Every "Generate captions" or "More options" click will be counted from now on.
         </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 gap-4">
           <StatCard label="AI calls" value={fmt(usage.total_calls)} sub={`${fmt(usage.calls_today)} today`} />
           <StatCard label="Failed calls" value={fmt(usage.failed_calls)} sub={`${failRate}% of calls`} />
-          <StatCard
-            label="Avg response"
-            value={usage.avg_duration_ms ? `${(usage.avg_duration_ms / 1000).toFixed(1)}s` : '—'}
-            sub="successful calls"
-          />
         </div>
       )}
     </section>
