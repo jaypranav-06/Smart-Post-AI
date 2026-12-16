@@ -1,5 +1,7 @@
 import type { Knex } from 'knex';
 
+// User role column
+// Adds the role (user or admin) to every account.
 export async function up(knex: Knex): Promise<void> {
   await knex.schema.alterTable('users', (t) => {
     t.string('role').notNullable().defaultTo('user');

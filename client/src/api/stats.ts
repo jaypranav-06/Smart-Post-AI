@@ -6,6 +6,8 @@ export type Stats = {
   posts_published: number;
 };
 
+// Dashboard stats fetch
+// Asks the server how many posts the user has written, scheduled and published.
 export async function getStats(): Promise<Stats> {
   const res = await apiClient.get<Stats>('/posts/stats');
   return res.data;

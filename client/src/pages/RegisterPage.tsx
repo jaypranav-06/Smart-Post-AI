@@ -21,6 +21,8 @@ function getPasswordStrength(pass: string): { label: string; color: string; widt
   return { label: 'Strong', color: 'bg-green-500', width: '100%' };
 }
 
+// Sign up page
+// The screen for creating a new account.
 export default function RegisterPage() {
   const navigate = useNavigate();
   const { login } = useAuth();
@@ -34,6 +36,8 @@ export default function RegisterPage() {
 
   const strength = getPasswordStrength(password);
 
+  // Sign up button
+  // Sends the name, email and password to the server and logs the new user in.
   async function handleSubmit(e: React.SyntheticEvent) {
     e.preventDefault();
     setError(null);

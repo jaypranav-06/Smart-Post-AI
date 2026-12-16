@@ -1,5 +1,7 @@
 import { Knex } from 'knex';
 
+// Reset tokens table
+// Creates the table for password reset links. Each link expires and can be used once.
 export async function up(knex: Knex): Promise<void> {
   await knex.schema.createTable('password_reset_tokens', (t) => {
     t.increments('id').primary();

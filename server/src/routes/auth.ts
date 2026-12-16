@@ -6,6 +6,8 @@ import { authRateLimiter } from '../middleware/rateLimiter';
 
 const router = Router();
 
+// Login routes
+// Web addresses for sign up, login, profile, data download, account delete and password reset.
 router.post('/register', authRateLimiter, register);
 router.post('/login', authRateLimiter, login);
 router.get('/me', requireAuth, me);

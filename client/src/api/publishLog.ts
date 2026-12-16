@@ -12,6 +12,8 @@ export type PublishLogEntry = {
   published_at: string;
 };
 
+// Publish log fetch
+// Asks the server for the list of published and failed posts.
 export async function getPublishLog(params: { limit?: number; offset?: number } = {}): Promise<Page<PublishLogEntry>> {
   const res = await apiClient.get<{ publish_log: PublishLogEntry[]; total: number; has_more: boolean }>('/publish-log', { params });
   return { items: res.data.publish_log, total: res.data.total, hasMore: res.data.has_more };

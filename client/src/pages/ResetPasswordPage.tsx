@@ -5,6 +5,8 @@ import AuthLayout from '../components/layout/AuthLayout';
 import Icon from '../components/ui/Icon';
 import { inputCls, labelCls, linkCls, primaryBtn } from '../components/ui/styles';
 
+// Reset password page
+// Opened from the reset link; lets the user choose a new password.
 export default function ResetPasswordPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();

@@ -13,6 +13,8 @@ const FEATURES: { path: string; label: string; description: string; icon: IconNa
   { path: '/brief', label: 'Business brief', description: 'Set your business name, industry, target audience, and preferred tone of voice.', icon: 'clipboard' },
 ];
 
+// Dashboard page
+// The home page: shows the user's post counts and links to each part of the app.
 export default function DashboardPage() {
   const { user } = useAuth();
   const [stats, setStats] = useState<Stats | null>(null);

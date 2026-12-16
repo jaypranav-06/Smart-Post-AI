@@ -18,6 +18,8 @@ function ErrorBox({ children }: { children: React.ReactNode }) {
   );
 }
 
+// Sign in page
+// The sign-in screen.
 export default function LoginPage() {
   const navigate = useNavigate();
   const { login } = useAuth();
@@ -33,6 +35,8 @@ export default function LoginPage() {
   const [forgotError, setForgotError] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
 
+  // Login button
+  // Sends the email and password to the server, saves the token and opens the dashboard.
   async function handleLogin(e: React.SyntheticEvent) {
     e.preventDefault();
     setLoginError(null);
@@ -50,6 +54,8 @@ export default function LoginPage() {
     }
   }
 
+  // Forgot password button
+  // Asks the server to make a password reset link for this email.
   async function handleForgot(e: React.SyntheticEvent) {
     e.preventDefault();
     setForgotError(null);

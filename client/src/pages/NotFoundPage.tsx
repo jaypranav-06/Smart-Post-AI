@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
 
+// Not found page
+// Shown when the web address does not match any page.
 export default function NotFoundPage() {
   return (
     <div className="min-h-screen bg-black flex flex-col items-center justify-center gap-4 px-4 text-center">

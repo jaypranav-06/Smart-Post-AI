@@ -1,5 +1,7 @@
 import type { Knex } from 'knex';
 
+// Publish log table
+// Creates the table that records what happened each time a post was published.
 export async function up(knex: Knex): Promise<void> {
   await knex.schema.createTable('publish_log', (t) => {
     t.increments('id').primary();

@@ -9,6 +9,8 @@ export type AuthContextValue = {
   updateUser: (user: User, token: string) => void;
 };
 
+// Auth context
+// Holds who is logged in, so every page can read it.
 export const AuthContext = createContext<AuthContextValue | null>(null);
 
 export { useAuth } from './useAuth';
