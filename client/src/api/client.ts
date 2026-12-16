@@ -15,6 +15,7 @@ const apiClient = axios.create({
 // Trade-off: the token is lost on page refresh — the user will need to log
 // in again. An httpOnly cookie approach would be more robust but adds
 // backend complexity; this is revisited in a later sprint.
+// HOW IT WORKS - Send token: the browser adds the login token to every request it sends to the server.
 apiClient.interceptors.request.use((config) => {
   const token = getToken();
   if (token) {

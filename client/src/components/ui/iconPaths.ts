@@ -1,6 +1,7 @@
 // The app's whole icon set: outline style, 24×24 grid (Heroicons v2 outline, MIT). Every icon is drawn the
 // same way by <Icon> (no fill, one stroke weight), so they always look like one family.
 // To add an icon: paste its path data here and use <Icon name="…" />.
+// HOW IT WORKS - Icons: Heroicons v2 outline (free, MIT licence). Only the icons we use are copied here.
 export const ICON_PATHS = {
   home: ['M2.25 12l8.954-8.955a1.126 1.126 0 011.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25'],
   create: ['M12 9v6m3-3H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z'],

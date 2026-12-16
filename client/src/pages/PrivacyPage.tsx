@@ -26,6 +26,10 @@ export default function PrivacyPage() {
         <p className="mt-2 text-sm text-zinc-400">How SmartPost handles your information. SmartPost is a BSc Computer Science project.</p>
 
         <div className="mt-8 space-y-8">
+          {/* HOW IT WORKS - Data store: what SmartPost saves in the database.
+              users (name, email, hashed password, role), business_briefs, generated_posts,
+              scheduled_posts and publish_log, and ai_usage (no text or photos).
+              Photos are never saved. */}
           <Section title="What we store">
             <ul className="list-disc space-y-1 pl-5">
               <li>Your account: name, email address and a securely hashed password (never the password itself).</li>

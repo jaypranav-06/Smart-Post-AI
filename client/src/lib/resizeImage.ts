@@ -1,6 +1,7 @@
 // Shrinks a photo in the browser before it is sent for caption writing: the longest side becomes at most
 // maxSide pixels and it is re-encoded as JPEG. This keeps the request small (well under the server's 4 MB limit)
 // and drops camera metadata such as GPS location.
+// HOW IT WORKS - Photo resize: the photo is made smaller in the browser (max 1280px) before it is sent.
 export async function resizeImage(file: File, maxSide = 1280, quality = 0.85): Promise<string> {
   if (!file.type.startsWith('image/')) throw new Error('Please choose an image file.');
 

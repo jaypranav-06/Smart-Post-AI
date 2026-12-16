@@ -17,6 +17,7 @@ export type AiUsageRecord = {
 };
 
 // Records one AI call. A failure to record is logged and swallowed: usage tracking must never break caption generation.
+// HOW IT WORKS - AI usage log: saves which provider answered, if it worked, and how many tokens it used.
 export async function recordAiUsage(r: AiUsageRecord): Promise<void> {
   try {
     await db('ai_usage').insert({

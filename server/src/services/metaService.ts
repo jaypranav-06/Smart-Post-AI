@@ -11,6 +11,8 @@ export type PublishResult =
 //   POST /{ig-user-id}/media_publish → publishes it
 // For now it generates a realistic-looking fake post ID and occasionally
 // simulates a failure (10% of the time) to demonstrate error handling.
+// HOW IT WORKS - Meta publishing simulated: no real post is sent to Instagram or Facebook.
+// It makes a fake post id, and fails 10% of the time on purpose to show error handling.
 export async function publishPost(
   scheduledPostId: number,
   platform: Platform,

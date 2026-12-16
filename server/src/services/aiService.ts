@@ -34,6 +34,7 @@ function splitDataUrl(image: string): { mimeType: string; data: string } {
   return { mimeType: m?.[1] ?? 'image/jpeg', data: m?.[2] ?? '' };
 }
 
+// HOW IT WORKS - Gemini API call (backup): same request, sent to Google Gemini when Groq cannot answer.
 async function callGemini(apiKey: string, req: AiRequest): Promise<Reply> {
   const parts: object[] = [{ text: req.user }];
   if (req.image) {
@@ -72,6 +73,7 @@ async function callGemini(apiKey: string, req: AiRequest): Promise<Reply> {
   return { text, usage: { prompt: u?.promptTokenCount, completion: u?.candidatesTokenCount, total: u?.totalTokenCount } };
 }
 
+// HOW IT WORKS - Groq API call: sends the instructions and the user's request to Groq and returns its reply.
 async function callGroq(apiKey: string, req: AiRequest): Promise<Reply> {
   const image = Boolean(req.image);
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -99,6 +101,7 @@ async function callGroq(apiKey: string, req: AiRequest): Promise<Reply> {
     );
   });
 
+  // HOW IT WORKS - Groq limit reached: Groq answered 429, so tell the user to wait a minute or try tomorrow.
   if (res.status === 429) {
     // Groq's free tier has a daily request limit and a per-minute token limit; its message says which was hit.
     const detail = await res.text().catch(() => '');
@@ -125,6 +128,7 @@ async function callGroq(apiKey: string, req: AiRequest): Promise<Reply> {
   };
 }
 
+// HOW IT WORKS - Provider order: Groq is first in this list, Gemini second, so Gemini is the backup.
 const PROVIDERS: { name: AiProvider; label: string; key: () => string | undefined; call: (key: string, req: AiRequest) => Promise<Reply> }[] = [
   { name: 'groq', label: 'Groq', key: () => process.env.GROQ_API_KEY, call: callGroq },
   { name: 'gemini', label: 'Gemini', key: () => process.env.GEMINI_API_KEY, call: callGemini },
@@ -137,6 +141,8 @@ export type Expect = { expected: string; userMessage: string };
 // Asks the AI and turns its reply into a result with `parse` (null when the reply is unusable). Groq is tried
 // first; if it is not configured, fails, is rate limited or replies with something unusable, Gemini is asked
 // instead. Every attempt is recorded for the admin dashboard. If every provider fails, the last error is thrown.
+// HOW IT WORKS - AI fallback: try Groq first. If it has no key, fails, is busy or gives a bad reply, try Gemini.
+// Every try is saved in the ai_usage table.
 export async function askAi<T>(req: AiRequest, parse: (text: string) => T | null, { expected, userMessage }: Expect): Promise<T> {
   const ready = PROVIDERS.map((p) => ({ ...p, apiKey: p.key() })).filter((p) => p.apiKey);
   if (!ready.length) throw new AppError(503, 'The AI service is not configured (set GROQ_API_KEY or GEMINI_API_KEY)');

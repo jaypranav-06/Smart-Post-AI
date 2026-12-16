@@ -32,6 +32,8 @@ app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173' }));
 app.use('/api/posts/generate', express.json({ limit: '4mb' }));
 app.use(express.json({ limit: '100kb' })); // explicit: larger bodies are answered with 413
 
+// HOW IT WORKS - API routes: each web address is sent to its own route file.
+// For example /api/posts goes to the posts routes, /api/admin to the admin routes.
 app.use('/api/auth', authRoutes);
 app.use('/api/business-brief', briefRoutes);
 app.use('/api/posts', postRoutes);
@@ -61,6 +63,7 @@ function hasCronSecret(header: string | undefined): boolean {
   return given.length === expected.length && crypto.timingSafeEqual(given, expected);
 }
 
+// HOW IT WORKS - Cron on Vercel: an outside service calls this every minute to publish due posts.
 app.get('/api/cron/publish', async (req, res) => {
   if (!hasCronSecret(req.headers.authorization)) {
     res.status(401).json({ error: 'Unauthorized' });
@@ -80,6 +83,7 @@ app.use(errorHandler);
 
 // On Vercel the app is exported to the serverless function in api/index.js instead of listening on a port.
 if (process.env.NODE_ENV !== 'test' && !process.env.VERCEL) {
+  // HOW IT WORKS - Server start: the server listens on a port (4000) and starts the scheduler.
   app.listen(PORT, () => {
     console.log(`SmartPost API running on http://localhost:${PORT}`);
     startScheduler();

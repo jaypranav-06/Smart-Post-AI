@@ -6,6 +6,7 @@ import { SafeUser } from '../types';
 // Verifies the JWT, then loads the account it names. Two reasons for the lookup:
 //  - a deleted user's token (valid for up to 7 days) must stop working immediately;
 //  - the role is taken from the database, not the token, so demoting an admin takes effect at once.
+// HOW IT WORKS - Check login token: every protected request must send a valid token, or it gets 401.
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization;
 

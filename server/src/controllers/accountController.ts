@@ -5,6 +5,7 @@ import db from '../db/connection';
 
 // Everything SmartPost stores about the signed-in user, as a JSON download (right of access / data portability).
 // The password hash and reset tokens are left out: they are secrets, not the user's data.
+// HOW IT WORKS - Download my data: collects the user's account, briefs, posts and AI calls into one JSON file (no password).
 export async function exportMyData(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const userId = req.user!.id;
@@ -46,6 +47,7 @@ const deleteSchema = z.object({
 
 // Permanently deletes the signed-in user and, through the database's cascades, their briefs, posts, schedules,
 // publish log and reset tokens. AI usage rows stay (without the user) so the admin's totals remain accurate.
+// HOW IT WORKS - Delete my account: checks the password, then deletes the user and everything linked to them.
 export async function deleteMyAccount(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const userId = req.user!.id;

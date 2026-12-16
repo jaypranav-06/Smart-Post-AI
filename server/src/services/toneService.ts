@@ -10,11 +10,14 @@ export type ToneCheck = {
 };
 
 // The verdict follows from the score, so the same score always reads the same way.
+// HOW IT WORKS - Tone score to label: 8-10 is On tone, 5-7 is Close, 1-4 is Off tone.
 export function verdictFor(score: number): ToneCheck['verdict'] {
   return score >= 8 ? 'On tone' : score >= 5 ? 'Close' : 'Off tone';
 }
 
 // Scores a post against the brief's tone (Groq, with Gemini as backup). Nothing is saved.
+// HOW IT WORKS - Tone check prompt: the AI scores the caption 1-10 against the brief and gives up to 3 tips.
+// Temperature 0.2 keeps the scoring steady. Nothing is saved.
 export async function checkTone(brief: CaptionBrief, platform: Platform, text: string, userId?: number): Promise<ToneCheck> {
   const system = [
     'You review social media posts for small businesses and judge whether they match the brand voice.',
