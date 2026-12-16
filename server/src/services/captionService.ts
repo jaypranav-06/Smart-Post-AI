@@ -47,7 +47,7 @@ export function briefLines(brief: CaptionBrief): string[] {
   ].filter((l): l is string => Boolean(l));
 }
 
-// Asks the AI (Gemini, with Groq as backup) for caption variants, hashtags included, written in the brief's voice.
+// Asks the AI (Groq, with Gemini as backup) for caption variants, hashtags included, written in the brief's voice.
 export async function generateCaptions(
   brief: CaptionBrief,
   platform: Platform,

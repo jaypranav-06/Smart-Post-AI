@@ -265,7 +265,7 @@ try {
     await pg.type('input[placeholder^="Search"]', ''); await pg.sleep(1200);
     check('posts-per-day and AI-calls-per-provider charts each span 14 days', (await pg.ev(`[...document.querySelectorAll('figure[data-chart]')].map(f => f.querySelectorAll('[role=listitem]').length).join(',')`)) === '14,14');
     check('the AI chart has a Gemini / Groq legend', (await pg.ev(`[...document.querySelectorAll('figure[data-chart] [aria-label=Legend]')].map(l => l.innerText).join('|')`)).includes('Gemini'));
-    check('AI calls are shown per provider', await pg.ev(`(t => t.includes('gemini calls') && t.includes('groq calls (backup)'))(document.body.innerText.toLowerCase())`));
+    check('AI calls are shown per provider', await pg.ev(`(t => t.includes('groq calls') && t.includes('gemini calls (backup)'))(document.body.innerText.toLowerCase())`));
     await pg.click('Add user', 'button'); await pg.sleep(400);
     const fill = async (name, email) => { await pg.type('input[placeholder="Full name"]', name); await pg.type('input[placeholder="Email"]', email); await pg.type('input[placeholder^="Password"]', PW); };
     await fill('Modal Made', emails.made.replace('e2e-made', 'e2e-modal').toUpperCase());
@@ -426,7 +426,7 @@ try {
     await pg.click('Generate captions');
     check('generated captions appear', await pg.waitFor(async () => pg.has('Second caption option'), 15000));
     check('Save post is enabled once captions are generated', (await saveDisabled()) === false);
-    check('the create page says what is sent to the AI and links the privacy notice', (await pg.has('sent to Google Gemini')) && (await pg.ev(`!!document.querySelector('main a[href="/privacy"]')`)));
+    check('the create page says what is sent to the AI and links the privacy notice', (await pg.has('sent to Groq (or Google Gemini as backup)')) && (await pg.ev(`!!document.querySelector('main a[href="/privacy"]')`)));
     await pg.click('Launching our holiday gingerbread loaf', 'button');
     check('a selected caption offers a tone check', await pg.click('Check tone'));
     check('the tone check shows a score, verdict and feedback', await pg.waitFor(async () => (await pg.has('Tone 8/10 · On tone')) && pg.has('Warm and friendly'), 8000));

@@ -52,8 +52,8 @@ const fmt = (n: number) => n.toLocaleString('en-GB');
 
 // Validated categorical pair (blue, orange) for the dark cards; Gemini and Groq keep these colours everywhere.
 const PROVIDER_SERIES = [
-  { key: 'gemini', label: 'Gemini', color: '#338ced' },
-  { key: 'groq', label: 'Groq (backup)', color: '#e76624' },
+  { key: 'groq', label: 'Groq', color: '#e76624' },
+  { key: 'gemini', label: 'Gemini (backup)', color: '#338ced' },
 ];
 
 function AiUsageSection({ usage }: { usage: AiUsageStats }) {
@@ -67,7 +67,7 @@ function AiUsageSection({ usage }: { usage: AiUsageStats }) {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-xl font-bold">AI usage</h2>
         <p className="text-xs text-white/40">
-          Captions and tone checks · Gemini first, Groq as backup
+          Captions and tone checks · Groq first, Gemini as backup
           {usage.tracking_since ? ` · counted since ${new Date(usage.tracking_since).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
         </p>
       </div>
@@ -81,8 +81,8 @@ function AiUsageSection({ usage }: { usage: AiUsageStats }) {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard label="AI calls" value={fmt(usage.total_calls)} sub={`${fmt(usage.calls_today)} today`} />
             <StatCard label="Failed calls" value={fmt(usage.failed_calls)} sub={`${failRate}% of calls`} />
-            <StatCard label="Gemini calls" value={fmt(gemini.calls)} sub={`${fmt(gemini.failed)} failed`} />
-            <StatCard label="Groq calls (backup)" value={fmt(groq.calls)} sub={`${fmt(groq.failed)} failed`} />
+            <StatCard label="Groq calls" value={fmt(groq.calls)} sub={`${fmt(groq.failed)} failed`} />
+            <StatCard label="Gemini calls (backup)" value={fmt(gemini.calls)} sub={`${fmt(gemini.failed)} failed`} />
           </div>
           <DailyBars
             title="AI calls per provider (last 14 days)"

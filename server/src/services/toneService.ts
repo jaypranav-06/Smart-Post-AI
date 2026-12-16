@@ -14,7 +14,7 @@ export function verdictFor(score: number): ToneCheck['verdict'] {
   return score >= 8 ? 'On tone' : score >= 5 ? 'Close' : 'Off tone';
 }
 
-// Scores a post against the brief's tone (Gemini, with Groq as backup). Nothing is saved.
+// Scores a post against the brief's tone (Groq, with Gemini as backup). Nothing is saved.
 export async function checkTone(brief: CaptionBrief, platform: Platform, text: string, userId?: number): Promise<ToneCheck> {
   const system = [
     'You review social media posts for small businesses and judge whether they match the brand voice.',

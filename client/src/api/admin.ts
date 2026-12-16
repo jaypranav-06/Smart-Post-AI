@@ -23,7 +23,7 @@ export type AdminStats = {
 
 export type AiProviderName = 'gemini' | 'groq';
 
-// Calls to the AI (captions and tone checks; Gemini first, Groq as backup), counted from when tracking started.
+// Calls to the AI (captions and tone checks; Groq first, Gemini as backup), counted from when tracking started.
 export type AiUsageStats = {
   by_provider: { provider: AiProviderName; calls: number; failed: number }[];
   total_calls: number;

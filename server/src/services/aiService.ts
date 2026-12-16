@@ -1,7 +1,7 @@
 import { AppError } from '../errors';
 import { recordAiUsage, type AiProvider, type AiPurpose } from './aiUsageService';
 
-// One request to the AI, sent to Gemini first and to Groq if Gemini is not set up or fails.
+// One request to the AI, sent to Groq first and to Gemini if Groq is not set up or fails.
 export type AiRequest = {
   system: string;
   user: string;
@@ -126,20 +126,20 @@ async function callGroq(apiKey: string, req: AiRequest): Promise<Reply> {
 }
 
 const PROVIDERS: { name: AiProvider; label: string; key: () => string | undefined; call: (key: string, req: AiRequest) => Promise<Reply> }[] = [
-  { name: 'gemini', label: 'Gemini', key: () => process.env.GEMINI_API_KEY, call: callGemini },
   { name: 'groq', label: 'Groq', key: () => process.env.GROQ_API_KEY, call: callGroq },
+  { name: 'gemini', label: 'Gemini', key: () => process.env.GEMINI_API_KEY, call: callGemini },
 ];
 
 // What a usable reply looks like: `expected` goes into the usage log ("Groq reply was not <expected>"),
 // `userMessage` is shown when no provider gave one.
 export type Expect = { expected: string; userMessage: string };
 
-// Asks the AI and turns its reply into a result with `parse` (null when the reply is unusable). Gemini is tried
-// first; if it is not configured, fails, is rate limited or replies with something unusable, Groq is asked
+// Asks the AI and turns its reply into a result with `parse` (null when the reply is unusable). Groq is tried
+// first; if it is not configured, fails, is rate limited or replies with something unusable, Gemini is asked
 // instead. Every attempt is recorded for the admin dashboard. If every provider fails, the last error is thrown.
 export async function askAi<T>(req: AiRequest, parse: (text: string) => T | null, { expected, userMessage }: Expect): Promise<T> {
   const ready = PROVIDERS.map((p) => ({ ...p, apiKey: p.key() })).filter((p) => p.apiKey);
-  if (!ready.length) throw new AppError(503, 'The AI service is not configured (set GEMINI_API_KEY or GROQ_API_KEY)');
+  if (!ready.length) throw new AppError(503, 'The AI service is not configured (set GROQ_API_KEY or GEMINI_API_KEY)');
 
   let lastError = new AppError(502, userMessage);
   for (const p of ready) {

@@ -407,7 +407,7 @@ export default function CreatePostPage() {
           {generating === 'new' ? 'Generating…' : options.length > 0 ? 'Start over with new captions' : 'Generate captions & hashtags'}
         </button>
         <p className="-mt-3 text-[11px] text-gray-500">
-          Your brief, idea and photo are sent to Google Gemini (or Groq as backup) to write captions. Tone checks send your brief and the caption.{' '}
+          Your brief, idea and photo are sent to Groq (or Google Gemini as backup) to write captions. Tone checks send your brief and the caption.{' '}
           <Link to="/privacy" className="text-gray-400 underline hover:text-white">Privacy notice</Link>
         </p>
 

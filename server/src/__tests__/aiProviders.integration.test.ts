@@ -24,7 +24,7 @@ function stubProviders(gemini: () => Response | Promise<Response>, groq: () => R
 
 afterAll(() => db.destroy());
 
-describe('Gemini first, Groq as backup', () => {
+describe('Groq first, Gemini as backup', () => {
   let user: TestUser;
   let briefId: number;
   const saved = { gemini: process.env.GEMINI_API_KEY, groq: process.env.GROQ_API_KEY };
@@ -55,28 +55,28 @@ describe('Gemini first, Groq as backup', () => {
     request(app).post('/api/posts/generate').set(auth(user.token)).send({ brief_id: briefId, platform: 'instagram', idea: 'bread' });
   const usage = () => db('ai_usage').where({ user_id: user.id }).orderBy('id').select('provider', 'purpose', 'status', 'error');
 
-  it('uses Gemini when it answers, without calling Groq', async () => {
-    const called = stubProviders(() => geminiReply('["g1","g2","g3"]'), () => groqReply('["x"]'));
-    const res = await generate();
-    expect(res.status).toBe(200);
-    expect(res.body.variations).toEqual(['g1', 'g2', 'g3']);
-    expect(called).toEqual(['gemini']);
-    expect(await usage()).toEqual([{ provider: 'gemini', purpose: 'captions', status: 'success', error: null }]);
-  });
-
-  it.each([
-    ['is rate limited', () => json({ error: { message: 'quota' } }, 429), /Gemini rate limit/],
-    ['returns an HTTP error', () => json({}, 500), /Gemini returned HTTP 500/],
-    ['replies with something unusable', () => geminiReply('no captions today'), /Gemini reply was not a list of captions/],
-    ['cannot be reached', () => Promise.reject(new Error('ECONNRESET')), /Could not reach Gemini/],
-  ])('falls back to Groq when Gemini %s', async (_label, gemini, recorded) => {
-    const called = stubProviders(gemini, () => groqReply('["q1","q2","q3"]'));
+  it('uses Groq when it answers, without calling Gemini', async () => {
+    const called = stubProviders(() => geminiReply('["x"]'), () => groqReply('["q1","q2","q3"]'));
     const res = await generate();
     expect(res.status).toBe(200);
     expect(res.body.variations).toEqual(['q1', 'q2', 'q3']);
-    expect(called).toEqual(['gemini', 'groq']);
+    expect(called).toEqual(['groq']);
+    expect(await usage()).toEqual([{ provider: 'groq', purpose: 'captions', status: 'success', error: null }]);
+  });
+
+  it.each([
+    ['is rate limited', () => json({ error: { message: 'tokens per minute' } }, 429), /Groq rate limit reached \(per minute\)/],
+    ['returns an HTTP error', () => json({}, 500), /Groq returned HTTP 500/],
+    ['replies with something unusable', () => groqReply('no captions today'), /Groq reply was not a list of captions/],
+    ['cannot be reached', () => Promise.reject(new Error('ECONNRESET')), /Could not reach Groq/],
+  ])('falls back to Gemini when Groq %s', async (_label, groq, recorded) => {
+    const called = stubProviders(() => geminiReply('["g1","g2","g3"]'), groq);
+    const res = await generate();
+    expect(res.status).toBe(200);
+    expect(res.body.variations).toEqual(['g1', 'g2', 'g3']);
+    expect(called).toEqual(['groq', 'gemini']);
     const rows = await usage();
-    expect(rows.map((r) => [r.provider, r.status])).toEqual([['gemini', 'failed'], ['groq', 'success']]);
+    expect(rows.map((r) => [r.provider, r.status])).toEqual([['groq', 'failed'], ['gemini', 'success']]);
     expect(rows[0].error).toMatch(recorded);
   });
 
@@ -87,27 +87,42 @@ describe('Gemini first, Groq as backup', () => {
     const before = await statsFor();
     const count = (s: typeof before, p: string) => s.by_provider.find((x: { provider: string }) => x.provider === p);
 
-    stubProviders(() => json({}, 500), () => groqReply('["q"]'));
-    await generate(); // Gemini fails, Groq answers
+    stubProviders(() => geminiReply('["g"]'), () => json({}, 500));
+    await generate(); // Groq fails, Gemini answers
 
     const after = await statsFor();
-    expect(count(after, 'gemini')).toEqual({ provider: 'gemini', calls: count(before, 'gemini').calls + 1, failed: count(before, 'gemini').failed + 1 });
-    expect(count(after, 'groq').calls).toBe(count(before, 'groq').calls + 1);
+    expect(count(after, 'groq')).toEqual({ provider: 'groq', calls: count(before, 'groq').calls + 1, failed: count(before, 'groq').failed + 1 });
+    expect(count(after, 'gemini').calls).toBe(count(before, 'gemini').calls + 1);
     const today = after.activity[after.activity.length - 1];
     expect(today).toEqual(expect.objectContaining({ gemini: expect.any(Number), groq: expect.any(Number) }));
     expect(today.gemini + today.groq).toBe(today.calls);
     await removeUsers('ai-providers-admin@example.com');
   });
 
-  it('goes straight to Groq when no Gemini key is set', async () => {
+  it('uses only Groq when no Gemini key is set', async () => {
     process.env.GEMINI_API_KEY = '';
-    const called = stubProviders(() => geminiReply('["g"]'), () => groqReply('["q1","q2","q3"]'));
-    expect((await generate()).status).toBe(200);
+    const called = stubProviders(() => geminiReply('["g"]'), () => json({}, 500));
+    expect((await generate()).status).toBe(502);
     expect(called).toEqual(['groq']);
   });
 
-  it("returns Groq's error when both fail", async () => {
-    stubProviders(() => json({}, 500), () => json({ error: { message: 'requests per day (RPD)' } }, 429));
+  it('goes straight to Gemini when no Groq key is set', async () => {
+    process.env.GROQ_API_KEY = '';
+    const called = stubProviders(() => geminiReply('["g1","g2","g3"]'), () => groqReply('["q"]'));
+    expect((await generate()).status).toBe(200);
+    expect(called).toEqual(['gemini']);
+  });
+
+  it("returns Gemini's error when both fail", async () => {
+    stubProviders(() => json({ error: { message: 'quota' } }, 429), () => json({}, 500));
+    const res = await generate();
+    expect(res.status).toBe(429);
+    expect(res.body.error).toMatch(/busy right now/);
+  });
+
+  it("shows Groq's daily-limit message when Groq is the only provider", async () => {
+    process.env.GEMINI_API_KEY = '';
+    stubProviders(() => geminiReply('["g"]'), () => json({ error: { message: 'requests per day (RPD)' } }, 429));
     const res = await generate();
     expect(res.status).toBe(429);
     expect(res.body.error).toMatch(/try again tomorrow/);
@@ -120,7 +135,20 @@ describe('Gemini first, Groq as backup', () => {
     expect(res.status).toBe(503);
   });
 
-  it('sends a photo to Gemini as inline image data', async () => {
+  it('sends a photo to Groq as an image URL', async () => {
+    let sent: { messages: { content: unknown }[] } | undefined;
+    jest.spyOn(global, 'fetch').mockImplementation(async (_url, init) => {
+      sent = JSON.parse(String(init?.body));
+      return groqReply('["a","b","c"]');
+    });
+    const image = 'data:image/png;base64,iVBORw0KGgo=';
+    const res = await request(app).post('/api/posts/generate').set(auth(user.token)).send({ brief_id: briefId, platform: 'instagram', image });
+    expect(res.status).toBe(200);
+    expect(sent!.messages[1].content).toContainEqual({ type: 'image_url', image_url: { url: image } });
+  });
+
+  it('sends a photo to Gemini as inline image data when Gemini answers', async () => {
+    process.env.GROQ_API_KEY = '';
     let sent: { contents: { parts: object[] }[] } | undefined;
     jest.spyOn(global, 'fetch').mockImplementation(async (_url, init) => {
       sent = JSON.parse(String(init?.body));

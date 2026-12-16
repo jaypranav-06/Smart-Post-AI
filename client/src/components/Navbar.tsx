@@ -47,7 +47,6 @@ export default function Navbar({ currentPage }: NavbarProps) {
   const moreRef = useRef<HTMLDivElement>(null);
 
   const isAdmin = user?.role === 'admin';
-  const firstName = user?.name?.split(' ')[0] ?? 'Profile';
   const initial = user?.name?.charAt(0).toUpperCase() || 'U';
 
   // Close the More menu on an outside click or Escape.
@@ -94,7 +93,7 @@ export default function Navbar({ currentPage }: NavbarProps) {
             <NavItem to="/schedule" label="Scheduled" active={at('/schedule')}>{navIcon('calendar')}</NavItem>
             <NavItem to="/brief" label="Business brief" active={at('/brief')}>{navIcon('briefcase')}</NavItem>
             {isAdmin && <NavItem to="/admin" label="Admin dashboard" active={at('/admin')}>{navIcon('shield')}</NavItem>}
-            <NavItem to="/profile" label={firstName} active={at('/profile')}>{avatar('h-6 w-6', at('/profile'))}</NavItem>
+            <NavItem to="/profile" label="Profile" active={at('/profile')}>{avatar('h-6 w-6', at('/profile'))}</NavItem>
           </nav>
         </div>
 
@@ -104,11 +103,6 @@ export default function Navbar({ currentPage }: NavbarProps) {
               <Link role="menuitem" to="/profile" onClick={() => setMoreOpen(false)} className={`flex items-center rounded-md px-3 py-2.5 text-sm text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white ${FOCUS}`}>
                 Profile settings
               </Link>
-              {isAdmin && (
-                <Link role="menuitem" to="/admin" onClick={() => setMoreOpen(false)} className={`flex items-center rounded-md px-3 py-2.5 text-sm text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white ${FOCUS}`}>
-                  Admin dashboard
-                </Link>
-              )}
               <button role="menuitem" onClick={handleLogout} className={`flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-left text-sm text-red-400 transition-colors hover:bg-zinc-800 ${FOCUS}`}>
                 <Icon name="logout" className="h-4 w-4" />
                 <span>Log out</span>

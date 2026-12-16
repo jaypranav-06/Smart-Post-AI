@@ -104,7 +104,7 @@ export default function RegisterPage() {
         </div>
 
         <p className="text-xs text-zinc-500">
-          To write captions, your brief, ideas and photos are sent to Google Gemini (or Groq as backup).{' '}
+          To write captions, your brief, ideas and photos are sent to Groq (or Google Gemini as backup).{' '}
           <Link to="/privacy" className={linkCls}>Privacy notice</Link>
         </p>
 

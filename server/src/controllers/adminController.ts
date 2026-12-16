@@ -59,7 +59,7 @@ async function aiUsageStats() {
     .groupByRaw("TO_CHAR(created_at, 'YYYY-MM-DD')")
     .orderBy('date', 'asc');
 
-  // Calls per provider: Gemini answers first, Groq is the backup, so this shows how often the backup was needed.
+  // Calls per provider: Groq answers first, Gemini is the backup, so this shows how often the backup was needed.
   const providers = await db('ai_usage')
     .select('provider', db.raw('COUNT(*) as calls'), db.raw("COUNT(*) FILTER (WHERE status = 'failed') as failed"))
     .groupBy('provider');

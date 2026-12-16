@@ -39,7 +39,7 @@ export default function PrivacyPage() {
           <Section title="What is sent to the AI providers">
             <p>
               To write captions and check their tone, SmartPost sends your business brief, your post idea or caption, and any photo
-              you attach to <strong>Google Gemini</strong>. If Gemini is unavailable, the same request goes to <strong>Groq</strong> instead.
+              you attach to <strong>Groq</strong>. If Groq is unavailable, the same request goes to <strong>Google Gemini</strong> instead.
               Nothing else is sent: not your password, and not your email address.
             </p>
             <p>
