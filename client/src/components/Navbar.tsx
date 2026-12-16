@@ -100,9 +100,6 @@ export default function Navbar({ currentPage }: NavbarProps) {
         <div ref={moreRef} className="relative border-t border-zinc-800 pt-3">
           {moreOpen && (
             <div role="menu" className="absolute bottom-full left-0 z-50 mb-2 w-56 space-y-1 rounded-lg border border-zinc-800 bg-zinc-900 p-2 shadow-xl lg:right-0 lg:w-auto">
-              <Link role="menuitem" to="/profile" onClick={() => setMoreOpen(false)} className={`flex items-center rounded-md px-3 py-2.5 text-sm text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white ${FOCUS}`}>
-                Profile settings
-              </Link>
               <button role="menuitem" onClick={handleLogout} className={`flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-left text-sm text-red-400 transition-colors hover:bg-zinc-800 ${FOCUS}`}>
                 <Icon name="logout" className="h-4 w-4" />
                 <span>Log out</span>
