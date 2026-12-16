@@ -103,6 +103,11 @@ export default function RegisterPage() {
           )}
         </div>
 
+        <p className="text-xs text-zinc-500">
+          To write captions, your brief, ideas and photos are sent to Google Gemini (or Groq as backup).{' '}
+          <Link to="/privacy" className={linkCls}>Privacy notice</Link>
+        </p>
+
         <button type="submit" disabled={isSubmitting} className={`${primaryBtn} w-full`}>{isSubmitting ? 'Creating account…' : 'Sign up'}</button>
       </form>
     </AuthLayout>

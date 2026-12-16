@@ -41,3 +41,20 @@ export async function forgotPassword(email: string): Promise<void> {
 export async function resetPassword(token: string, password: string): Promise<void> {
   await apiClient.post('/auth/reset-password', { token, password });
 }
+
+// Everything stored about the signed-in user, as a JSON file the browser downloads.
+export async function downloadMyData(): Promise<void> {
+  const res = await apiClient.get('/auth/me/export', { responseType: 'blob' });
+  const name = /filename="([^"]+)"/.exec(String(res.headers['content-disposition'] ?? ''))?.[1] ?? 'smartpost-data.json';
+  const url = URL.createObjectURL(res.data as Blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// Permanently deletes the signed-in account; the password confirms it.
+export async function deleteMyAccount(password: string): Promise<void> {
+  await apiClient.delete('/auth/me', { data: { password } });
+}

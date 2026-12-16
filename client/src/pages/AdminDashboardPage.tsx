@@ -14,6 +14,7 @@ import { useAuth } from '../context/useAuth';
 import PageShell from '../components/layout/PageShell';
 import { apiErrorMessage } from '../lib/apiError';
 import LoadMore from '../components/ui/LoadMore';
+import DailyBars, { lastTwoWeeks } from '../components/admin/DailyBars';
 import { PAGE_SIZE } from '../api/pagination';
 
 // ── Stat card ──────────────────────────────────────────────────────────────
@@ -27,31 +28,68 @@ function StatCard({ label, value, sub }: { label: string; value: number | string
   );
 }
 
+// Same shape as the stats that replace it (cards, chart, AI usage heading, cards, chart), so nothing below moves.
+function StatsSkeleton() {
+  const block = (cls: string) => <div className={`rounded-2xl bg-white/5 animate-pulse ${cls}`} />;
+  const cards = (cols: string, h: string) => (
+    <div className={`grid grid-cols-2 ${cols} gap-4`}>{[...Array(4)].map((_, i) => <div key={i}>{block(h)}</div>)}</div>
+  );
+  return (
+    <div className="space-y-8" role="status" aria-label="Loading stats">
+      {cards('md:grid-cols-4', 'h-[106px] md:h-[98px]')}
+      {block('h-[219px]')}
+      <div className="space-y-4">
+        <div className="h-[68px] sm:h-7 w-40 rounded bg-white/5 animate-pulse" />
+        {cards('lg:grid-cols-4', 'h-[126px] lg:h-[118px]')}
+        {block('h-[267px] sm:h-[247px]')}
+      </div>
+    </div>
+  );
+}
+
 // ── AI usage ───────────────────────────────────────────────────────────────
 const fmt = (n: number) => n.toLocaleString('en-GB');
 
+// Validated categorical pair (blue, orange) for the dark cards; Gemini and Groq keep these colours everywhere.
+const PROVIDER_SERIES = [
+  { key: 'gemini', label: 'Gemini', color: '#338ced' },
+  { key: 'groq', label: 'Groq (backup)', color: '#e76624' },
+];
+
 function AiUsageSection({ usage }: { usage: AiUsageStats }) {
   const failRate = usage.total_calls ? Math.round((usage.failed_calls / usage.total_calls) * 100) : 0;
+  const provider = (name: string) => usage.by_provider.find((p) => p.provider === name) ?? { calls: 0, failed: 0 };
+  const gemini = provider('gemini');
+  const groq = provider('groq');
 
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-xl font-bold">AI usage</h2>
         <p className="text-xs text-white/40">
-          Caption generation calls to Groq
+          Captions and tone checks · Gemini first, Groq as backup
           {usage.tracking_since ? ` · counted since ${new Date(usage.tracking_since).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
         </p>
       </div>
 
       {usage.total_calls === 0 ? (
         <div className="bg-white/5 border border-white/10 rounded-2xl px-6 py-5 text-sm text-white/40">
-          No AI calls recorded yet. Every "Generate captions" or "More options" click will be counted from now on.
+          No AI calls recorded yet. Every caption generation and tone check will be counted from now on.
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4">
-          <StatCard label="AI calls" value={fmt(usage.total_calls)} sub={`${fmt(usage.calls_today)} today`} />
-          <StatCard label="Failed calls" value={fmt(usage.failed_calls)} sub={`${failRate}% of calls`} />
-        </div>
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatCard label="AI calls" value={fmt(usage.total_calls)} sub={`${fmt(usage.calls_today)} today`} />
+            <StatCard label="Failed calls" value={fmt(usage.failed_calls)} sub={`${failRate}% of calls`} />
+            <StatCard label="Gemini calls" value={fmt(gemini.calls)} sub={`${fmt(gemini.failed)} failed`} />
+            <StatCard label="Groq calls (backup)" value={fmt(groq.calls)} sub={`${fmt(groq.failed)} failed`} />
+          </div>
+          <DailyBars
+            title="AI calls per provider (last 14 days)"
+            series={PROVIDER_SERIES}
+            days={lastTwoWeeks(usage.activity, PROVIDER_SERIES.map((s) => s.key))}
+          />
+        </>
       )}
     </section>
   );
@@ -216,6 +254,9 @@ export default function AdminDashboardPage() {
   const latest = useRef(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [statsFailed, setStatsFailed] = useState(false);
+  // Until the stats arrive (or fail) the user table keeps its placeholder rows, so it can't jump under the pointer.
+  const statsPending = stats === null && !statsFailed;
 
   const [modalMode, setModalMode] = useState<ModalMode>('create');
   const [editTarget, setEditTarget] = useState<AdminUser | undefined>();
@@ -258,7 +299,7 @@ export default function AdminDashboardPage() {
     let ignore = false;
     fetchAdminStats()
       .then((s) => { if (!ignore) setStats(s); })
-      .catch(() => { if (!ignore) setError('Failed to load admin data.'); });
+      .catch(() => { if (!ignore) { setStatsFailed(true); setError('Failed to load admin data.'); } });
     return () => { ignore = true; };
   }, []);
 
@@ -312,12 +353,8 @@ export default function AdminDashboardPage() {
         )}
 
         {/* Stats */}
-        {loading ? (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {[...Array(4)].map((_, i) => (
-              <div key={i} className="h-24 rounded-2xl bg-white/5 animate-pulse" />
-            ))}
-          </div>
+        {statsPending ? (
+          <StatsSkeleton />
         ) : stats ? (
           <>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -326,6 +363,11 @@ export default function AdminDashboardPage() {
               <StatCard label="Posts Scheduled" value={stats.total_scheduled} />
               <StatCard label="Posts Published" value={stats.total_published} />
             </div>
+            <DailyBars
+              title="Posts saved (last 14 days)"
+              series={[{ key: 'count', label: 'Posts', color: '#8a8a90' }]}
+              days={lastTwoWeeks(stats.activity, ['count'])}
+            />
             <AiUsageSection usage={stats.ai_usage} />
           </>
         ) : null}
@@ -365,7 +407,7 @@ export default function AdminDashboardPage() {
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
+                {loading || statsPending ? (
                   [...Array(4)].map((_, i) => (
                     <tr key={i} className="border-b border-white/5">
                       {[...Array(7)].map((__, j) => (
@@ -454,7 +496,7 @@ export default function AdminDashboardPage() {
               </tbody>
             </table>
           </div>
-          <LoadMore shown={users.length} total={usersTotal} loading={loadingMore} onClick={() => { setLoadingMore(true); void fetchUsers(query, users.length); }} />
+          {!statsPending && <LoadMore shown={users.length} total={usersTotal} loading={loadingMore} onClick={() => { setLoadingMore(true); void fetchUsers(query, users.length); }} />}
         </div>
       </div>
 

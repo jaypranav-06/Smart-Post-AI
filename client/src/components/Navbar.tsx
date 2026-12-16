@@ -92,8 +92,8 @@ export default function Navbar({ currentPage }: NavbarProps) {
             <NavItem to="/create" label="Create" active={at('/create')}>{navIcon('create')}</NavItem>
             <NavItem to="/history" label="History" active={at('/history')}>{navIcon('history')}</NavItem>
             <NavItem to="/schedule" label="Scheduled" active={at('/schedule')}>{navIcon('calendar')}</NavItem>
-            <NavItem to="/brief" label="Brand Voice" active={at('/brief')}>{navIcon('briefcase')}</NavItem>
-            {isAdmin && <NavItem to="/admin" label="Admin" active={at('/admin')}>{navIcon('shield')}</NavItem>}
+            <NavItem to="/brief" label="Business brief" active={at('/brief')}>{navIcon('briefcase')}</NavItem>
+            {isAdmin && <NavItem to="/admin" label="Admin dashboard" active={at('/admin')}>{navIcon('shield')}</NavItem>}
             <NavItem to="/profile" label={firstName} active={at('/profile')}>{avatar('h-6 w-6', at('/profile'))}</NavItem>
           </nav>
         </div>
@@ -142,8 +142,8 @@ export default function Navbar({ currentPage }: NavbarProps) {
         <Link to="/history" aria-label="History" aria-current={at('/history') ? 'page' : undefined} className={tab(at('/history'))}>{navIcon('history')}</Link>
         <Link to="/create" aria-label="Create a post" aria-current={at('/create') ? 'page' : undefined} className={`flex h-11 w-11 items-center justify-center rounded-lg bg-blue-600 text-white ${FOCUS}`}>{navIcon('create')}</Link>
         <Link to="/schedule" aria-label="Scheduled posts" aria-current={at('/schedule') ? 'page' : undefined} className={tab(at('/schedule'))}>{navIcon('calendar')}</Link>
-        <Link to="/brief" aria-label="Brand voice" aria-current={at('/brief') ? 'page' : undefined} className={tab(at('/brief'))}>{navIcon('briefcase')}</Link>
-        {isAdmin && <Link to="/admin" aria-label="Admin" aria-current={at('/admin') ? 'page' : undefined} className={tab(at('/admin'))}>{navIcon('shield')}</Link>}
+        <Link to="/brief" aria-label="Business brief" aria-current={at('/brief') ? 'page' : undefined} className={tab(at('/brief'))}>{navIcon('briefcase')}</Link>
+        {isAdmin && <Link to="/admin" aria-label="Admin dashboard" aria-current={at('/admin') ? 'page' : undefined} className={tab(at('/admin'))}>{navIcon('shield')}</Link>}
         <Link to="/profile" aria-label="Profile" aria-current={at('/profile') ? 'page' : undefined} className={tab(at('/profile'))}>{avatar('h-7 w-7', at('/profile'))}</Link>
       </nav>
     </>

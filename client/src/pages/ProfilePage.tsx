@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { updateProfile } from '../api/auth';
+import { Link, useNavigate } from 'react-router-dom';
+import { deleteMyAccount, downloadMyData, updateProfile } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
 import PageShell from '../components/layout/PageShell';
 import { apiErrorMessage } from '../lib/apiError';
@@ -109,7 +109,125 @@ export default function ProfilePage() {
             </button>
           </div>
         </form>
+
+        <YourData isAdmin={user?.role === 'admin'} />
       </div>
     </PageShell>
+  );
+}
+
+// Download everything SmartPost stores about you, or delete the account for good (password to confirm).
+function YourData({ isAdmin }: { isAdmin: boolean }) {
+  const navigate = useNavigate();
+  const { logout } = useAuth();
+  const [downloading, setDownloading] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [password, setPassword] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleDownload() {
+    setError(null);
+    setDownloading(true);
+    try {
+      await downloadMyData();
+    } catch (err: unknown) {
+      setError(apiErrorMessage(err, 'Could not download your data. Please try again.'));
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  async function handleDelete(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setDeleting(true);
+    try {
+      await deleteMyAccount(password);
+      logout();
+      navigate('/login', { replace: true });
+    } catch (err: unknown) {
+      setError(apiErrorMessage(err, 'Could not delete your account. Please try again.'));
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <section className="mt-12 space-y-4 border-t border-white/5 pt-8" aria-labelledby="your-data">
+      <div>
+        <h2 id="your-data" className="text-base font-semibold text-white">Your data</h2>
+        <p className="mt-1 text-sm text-gray-500">
+          See what is stored and sent to the AI in the <Link to="/privacy" className="text-blue-400 hover:text-blue-300">privacy notice</Link>.
+        </p>
+      </div>
+
+      {error && (
+        <div role="alert" className="bg-red-500/10 border border-red-500/30 text-red-400 text-sm rounded-xl px-4 py-3">{error}</div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/8 bg-white/3 p-4">
+        <div>
+          <p className="text-sm font-semibold text-white">Download my data</p>
+          <p className="text-xs text-gray-500">Your account, briefs, posts and schedules as a JSON file.</p>
+        </div>
+        <button
+          type="button"
+          onClick={handleDownload}
+          disabled={downloading}
+          className="rounded-lg border border-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/5 disabled:opacity-50"
+        >
+          {downloading ? 'Preparing…' : 'Download'}
+        </button>
+      </div>
+
+      <div className="rounded-2xl border border-red-500/20 bg-red-500/5 p-4">
+        <p className="text-sm font-semibold text-white">Delete my account</p>
+        {isAdmin ? (
+          <p className="mt-1 text-xs text-gray-400">Admin accounts can't be deleted here. Ask another admin to remove it.</p>
+        ) : !confirming ? (
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-gray-400">Permanently removes your account, briefs, posts and schedules. This can't be undone.</p>
+            <button
+              type="button"
+              onClick={() => setConfirming(true)}
+              className="rounded-lg border border-red-500/40 px-4 py-2 text-sm font-semibold text-red-400 hover:bg-red-500/10"
+            >
+              Delete account
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleDelete} className="mt-3 space-y-3">
+            <label htmlFor="delete-password" className="block text-xs text-gray-300">Enter your password to confirm. This can't be undone.</label>
+            <input
+              id="delete-password"
+              type="password"
+              required
+              autoComplete="current-password"
+              maxLength={200}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full bg-white/3 border border-white/8 text-white rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-500/50"
+            />
+            <div className="flex gap-3">
+              <button
+                type="submit"
+                disabled={deleting || !password}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50"
+              >
+                {deleting ? 'Deleting…' : 'Permanently delete my account'}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setConfirming(false); setPassword(''); setError(null); }}
+                disabled={deleting}
+                className="text-sm text-gray-400 hover:text-white"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </section>
   );
 }

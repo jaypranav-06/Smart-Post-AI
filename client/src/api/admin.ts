@@ -21,8 +21,11 @@ export type AdminStats = {
   ai_usage: AiUsageStats;
 };
 
-// Calls to the caption AI (Groq), counted from when tracking started.
+export type AiProviderName = 'gemini' | 'groq';
+
+// Calls to the AI (captions and tone checks; Gemini first, Groq as backup), counted from when tracking started.
 export type AiUsageStats = {
+  by_provider: { provider: AiProviderName; calls: number; failed: number }[];
   total_calls: number;
   failed_calls: number;
   total_tokens: number;
@@ -30,7 +33,7 @@ export type AiUsageStats = {
   tokens_today: number;
   avg_duration_ms: number;
   tracking_since: string | null;
-  activity: { date: string; calls: number; tokens: number }[];
+  activity: { date: string; calls: number; gemini: number; groq: number; tokens: number }[];
 };
 
 export async function fetchAdminStats(): Promise<AdminStats> {

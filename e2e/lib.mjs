@@ -75,6 +75,7 @@ export async function openPage({ width = 1440, height = 900, mobile = false, tok
     return r.result.value;
   };
 
+  const mocks = [];
   const page = {
     log, sleep, ev, send,
     goto: async (p) => { await send('Page.navigate', { url: CLIENT + p }); await sleep(1500); },
@@ -93,6 +94,28 @@ export async function openPage({ width = 1440, height = 900, mobile = false, tok
       const ok = await ev(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(selector)})].filter(e => e.offsetParent !== null)[${idx}]; if (!e) return false; e.focus(); const proto = e instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(e, ''); e.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
       if (ok && value) await send('Input.insertText', { text: value });
       return ok;
+    },
+    // Answer matching requests with a canned JSON body instead of letting them reach the server (e.g. AI calls).
+    // Can be called more than once; `urlPattern` uses the DevTools wildcard syntax (* matches anything).
+    mock: async (urlPattern, json, status = 200) => {
+      if (!mocks.length) {
+        listeners.push((m) => {
+          if (m.method !== 'Fetch.requestPaused') return;
+          const hit = mocks.find((x) => x.re.test(m.params.request.url));
+          const reply = hit
+            ? send('Fetch.fulfillRequest', {
+                requestId: m.params.requestId,
+                responseCode: hit.status,
+                responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+                body: Buffer.from(JSON.stringify(hit.json)).toString('base64'),
+              })
+            : send('Fetch.continueRequest', { requestId: m.params.requestId });
+          reply.catch(() => { /* page closed */ });
+        });
+      }
+      const re = new RegExp(`^${urlPattern.split('*').map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`);
+      mocks.push({ urlPattern, re, json, status });
+      await send('Fetch.enable', { patterns: mocks.map((x) => ({ urlPattern: x.urlPattern, requestStage: 'Request' })) });
     },
     shot: async (file) => { const s = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); fs.writeFileSync(file, Buffer.from(s.data, 'base64')); },
     // Never throws: waits for Chrome to exit (it is still writing to the profile when killed), then deletes it.

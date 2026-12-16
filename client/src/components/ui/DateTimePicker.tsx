@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { type BestTimes } from '../../api/posts';
 
 // Value format matches what the pages already store and validate: local "YYYY-MM-DDTHH:mm", or '' for none.
 type Props = {
   value: string;
   onChange: (value: string) => void;
+  // Suggested weekly posting times; the next few upcoming ones are offered as one-click picks.
+  bestTimes?: BestTimes | null;
 };
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -51,7 +54,28 @@ function quickPicks(now: Date): { label: string; date: Date }[] {
   ].filter((p) => p.date.getTime() > now.getTime() + 60 * 1000);
 }
 
-export default function DateTimePicker({ value, onChange }: Props) {
+// The next `count` dates that fall in the suggested weekly windows, soonest first.
+function nextBestTimes(best: BestTimes, now: Date, count = 3): Date[] {
+  const found: Date[] = [];
+  for (let offset = 0; offset < 8; offset++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    for (const w of best.windows) {
+      if (w.day !== day.getDay()) continue;
+      const [h, m] = w.time.split(':').map(Number);
+      const d = at(day, h * 60 + m);
+      if (d.getTime() > now.getTime() + 5 * 60 * 1000) found.push(d);
+    }
+  }
+  return found.sort((a, b) => a.getTime() - b.getTime()).slice(0, count);
+}
+
+function bestLabel(d: Date, now: Date): string {
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const day = sameDay(d, now) ? 'Today' : sameDay(d, tomorrow) ? 'Tomorrow' : d.toLocaleDateString('en-GB', { weekday: 'short' });
+  return `${day} ${formatTime(d.getHours() * 60 + d.getMinutes()).replace(':00', '')}`;
+}
+
+export default function DateTimePicker({ value, onChange, bestTimes }: Props) {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const selected = fromValue(value);
@@ -130,6 +154,30 @@ export default function DateTimePicker({ value, onChange }: Props) {
 
   return (
     <div ref={wrapper} className="space-y-2.5">
+      {bestTimes && (
+        <div className="rounded-lg border border-amber-400/20 bg-amber-400/5 px-3 py-2">
+          <p className="text-[11px] font-semibold text-amber-300">Best times to post</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {nextBestTimes(bestTimes, now).map((d) => {
+              const active = selected !== null && selected.getTime() === d.getTime();
+              return (
+                <button
+                  key={d.getTime()}
+                  type="button"
+                  onClick={() => pickQuick(d)}
+                  aria-pressed={active}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
+                    active ? 'border-amber-300/60 bg-amber-400 text-black' : 'border-amber-400/30 text-amber-200 hover:bg-amber-400/15'
+                  }`}
+                >
+                  {bestLabel(d, now)}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1.5 text-[11px] text-gray-400">{bestTimes.reason}</p>
+        </div>
+      )}
       <div className="flex flex-wrap gap-1.5">
         {quickPicks(now).map((p) => {
           const active = selected !== null && selected.getTime() === p.date.getTime();

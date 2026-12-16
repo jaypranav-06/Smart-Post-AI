@@ -75,7 +75,7 @@ try {
   // ── 1. Page audit: every route, desktop + phone ──────────────────────────
   console.log('\n— Page audit (console errors, uncaught exceptions, failed requests, horizontal overflow)');
   const plan = [
-    [null, '/login'], [null, '/register'], [null, '/reset-password'],
+    [null, '/login'], [null, '/register'], [null, '/reset-password'], [null, '/privacy'], [user.token, '/privacy'],
     [user.token, '/dashboard'], [user.token, '/brief'], [user.token, '/create'], [user.token, '/history'], [user.token, '/schedule'], [user.token, '/profile'],
     [adminToken, '/admin'], [blank.token, '/history'], [blank.token, '/schedule'],
   ];
@@ -175,7 +175,8 @@ try {
     await pg.click('all', '[role=tab]'); await pg.sleep(900);
     check('All filter → 3 posts', (await entries()) === 3);
     check('a collapsed card shows only its first version', !(await pg.has('Early birds get the best crust')));
-    await pg.ev(`[...document.querySelectorAll('main ul > li')].find(l => l.innerText.includes('Fresh sourdough at 4am')).querySelector('button[aria-expanded]').click()`); await pg.sleep(300);
+    // Each version also has a "Schedule" toggle with aria-expanded, so pick the show-all button by its text.
+    await pg.ev(`[...[...document.querySelectorAll('main ul > li')].find(l => l.innerText.includes('Fresh sourdough at 4am')).querySelectorAll('button[aria-expanded]')].find(b => /^Show /.test(b.innerText.trim())).click()`); await pg.sleep(300);
     if (process.env.E2E_SHOTS) await pg.shot(path.join(process.env.E2E_SHOTS, 'history-expanded.png'));
     check('expanding shows all versions of the post', (await pg.has('Early birds get the best crust')) && (await pg.has('Weekend plans?')));
     // delete the disposable post: cancel first, then confirm
@@ -253,7 +254,7 @@ try {
   console.log('\n— Admin');
   {
     const pg = track(await openPage({ token: adminToken }));
-    const rows = () => pg.ev(`[...document.querySelectorAll('tbody tr')].filter(r => r.innerText.trim() && !/No users/.test(r.innerText)).length`);
+    const rows = () => pg.ev(`[...document.querySelectorAll('tbody tr:not(figure tr)')].filter(r => r.innerText.trim() && !/No users/.test(r.innerText)).length`);
     await pg.goto('/admin');
     const n0 = await rows();
     check('lists users', n0 >= 4, `rows=${n0}`);
@@ -262,7 +263,9 @@ try {
     await pg.type('input[placeholder^="Search"]', 'zzz-nope'); await pg.sleep(1200);
     check('no match shows the empty state', await pg.has('No users found'));
     await pg.type('input[placeholder^="Search"]', ''); await pg.sleep(1200);
-    check('chart draws bars (not a flat line)', (await pg.ev(`Math.max(...[...document.querySelectorAll('main .group > div:first-child')].map(d => d.getBoundingClientRect().height), 0)`)) > 4);
+    check('posts-per-day and AI-calls-per-provider charts each span 14 days', (await pg.ev(`[...document.querySelectorAll('figure[data-chart]')].map(f => f.querySelectorAll('[role=listitem]').length).join(',')`)) === '14,14');
+    check('the AI chart has a Gemini / Groq legend', (await pg.ev(`[...document.querySelectorAll('figure[data-chart] [aria-label=Legend]')].map(l => l.innerText).join('|')`)).includes('Gemini'));
+    check('AI calls are shown per provider', await pg.ev(`(t => t.includes('gemini calls') && t.includes('groq calls (backup)'))(document.body.innerText.toLowerCase())`));
     await pg.click('Add user', 'button'); await pg.sleep(400);
     const fill = async (name, email) => { await pg.type('input[placeholder="Full name"]', name); await pg.type('input[placeholder="Email"]', email); await pg.type('input[placeholder^="Password"]', PW); };
     await fill('Modal Made', emails.made.replace('e2e-made', 'e2e-modal').toUpperCase());
@@ -273,7 +276,7 @@ try {
     await pg.clickLast(/^Add user$/); await pg.sleep(1000);
     check('a duplicate email shows an error and adds no row', (await pg.has('Email already in use')) && (await rows()) === n0 + 1);
     await pg.clickLast(/^Cancel$/); await pg.sleep(300);
-    const rowBtn = (needle, label) => pg.ev(`(() => { const r = [...document.querySelectorAll('tbody tr')].find(r => r.innerText.includes(${JSON.stringify(needle)})); const b = r && [...r.querySelectorAll('button')].find(b => b.innerText.trim() === ${JSON.stringify(label)}); if (!b) return false; b.click(); return true; })()`);
+    const rowBtn = (needle, label) => pg.ev(`(() => { const r = [...document.querySelectorAll('tbody tr:not(figure tr)')].find(r => r.innerText.includes(${JSON.stringify(needle)})); const b = r && [...r.querySelectorAll('button')].find(b => b.innerText.trim() === ${JSON.stringify(label)}); if (!b) return false; b.click(); return true; })()`);
     await rowBtn('e2e-modal', 'Edit'); await pg.sleep(400);
     await pg.type('input[placeholder="Full name"]', 'Modal Edited');
     await pg.clickLast(/^(Save|Update|Save changes)$/); await pg.sleep(1100);
@@ -282,11 +285,11 @@ try {
     check('delete asks for confirmation', await pg.has('Sure?'));
     await rowBtn('e2e-modal', 'Yes, delete'); await pg.sleep(1100);
     check('confirmed delete removes the user', (await rows()) === n0 && !(await pg.has('e2e-modal')));
-    check('no Delete button on your own row', (await pg.ev(`(() => { const r = [...document.querySelectorAll('tbody tr')].find(r => r.innerText.includes('e2e-admin')); return ![...r.querySelectorAll('button')].some(b => b.innerText.trim() === 'Delete'); })()`)));
+    check('no Delete button on your own row', (await pg.ev(`(() => { const r = [...document.querySelectorAll('tbody tr:not(figure tr)')].find(r => r.innerText.includes('e2e-admin')); return ![...r.querySelectorAll('button')].some(b => b.innerText.trim() === 'Delete'); })()`)));
     pg.close();
     const mob = track(await openPage({ width: 390, height: 844, mobile: true, token: adminToken }));
     await mob.goto('/admin');
-    const visible = await mob.ev(`[...document.querySelectorAll('tbody tr')][0] && [...document.querySelectorAll('tbody tr')][0].querySelectorAll('button').length > 0`);
+    const visible = await mob.ev(`[...document.querySelectorAll('tbody tr:not(figure tr)')][0] && [...document.querySelectorAll('tbody tr:not(figure tr)')][0].querySelectorAll('button').length > 0`);
     check('on a phone the admin can still reach Edit/Delete', visible);
     mob.close();
   }
@@ -408,21 +411,61 @@ try {
     check('icons were actually found and checked', total > 40, `only ${total} svgs inspected`);
   }
 
-  // ── 9. Write → save → schedule ───────────────────────────────────────────
+  // ── 9. Generate → pick → save → schedule ─────────────────────────────────
   {
-    console.log('\n— Write a post → save → schedule');
+    console.log('\n— Generate captions → pick one → save → schedule');
     const pg = track(await openPage({ token: user.token }));
+    // Fake the AI so the run is fast, free and does not use up the generation limit.
+    await pg.mock('*/api/posts/generate*', { variations: ['Launching our holiday gingerbread loaf', 'Second caption option'] });
+    await pg.mock('*/api/posts/tone*', { tone: { score: 8, verdict: 'On tone', feedback: ['Warm and friendly, like the brief asks'] } });
     await pg.goto('/create');
-    await pg.type('textarea', 'Launching our holiday gingerbread loaf');
+    await pg.type('textarea', 'holiday gingerbread loaf');
+    const saveDisabled = () => pg.ev(`[...document.querySelectorAll('button[type=submit]')].find(b => b.innerText.includes('Save post'))?.disabled`);
+    check('Save post is disabled before captions are generated', (await saveDisabled()) === true);
+    check('a hint says to generate captions first', await pg.has('Generate captions first'));
+    await pg.click('Generate captions');
+    check('generated captions appear', await pg.waitFor(async () => pg.has('Second caption option'), 15000));
+    check('Save post is enabled once captions are generated', (await saveDisabled()) === false);
+    check('the create page says what is sent to the AI and links the privacy notice', (await pg.has('sent to Google Gemini')) && (await pg.ev(`!!document.querySelector('main a[href="/privacy"]')`)));
+    await pg.click('Launching our holiday gingerbread loaf', 'button');
+    check('a selected caption offers a tone check', await pg.click('Check tone'));
+    check('the tone check shows a score, verdict and feedback', await pg.waitFor(async () => (await pg.has('Tone 8/10 · On tone')) && pg.has('Warm and friendly'), 8000));
     await pg.click('Save post');
     check('the saved post appears with a schedule box', await pg.waitFor(async () => pg.has('Schedule this post'), 15000));
     check('the saved text is shown', await pg.has('Launching our holiday gingerbread loaf'));
-    const when = new Date(Date.now() + 2 * 86400000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-    await pg.ev(`(() => { const i = document.querySelector('input[type=datetime-local]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ${JSON.stringify(when)}); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    check('best times to post are suggested', await pg.waitFor(async () => pg.has('Best times to post'), 8000));
+    check('three upcoming best times are offered', (await pg.ev(`[...document.querySelectorAll('p')].find(p => p.innerText === 'Best times to post').parentElement.querySelectorAll('button').length`)) === 3);
+    // The custom date picker has quick picks; "Tomorrow 9 AM" is always in the future.
+    check('a time can be picked', await pg.click('Tomorrow 9 AM'));
     await pg.click('Schedule', 'button');
     check('scheduling succeeds', await pg.waitFor(async () => pg.has('Scheduled successfully'), 15000));
     check('the new post appears in History', (await api('GET', '/posts', null, user.token)).body.posts.length === 3);
     pg.close();
+  }
+  // ── 10. Your data: download, delete account ──────────────────────────────
+  {
+    console.log('\n— Your data: download and delete account');
+    const exported = await api('GET', '/auth/me/export', null, user.token);
+    check('data download has the account, briefs and posts, and no password hash', exported.status === 200 && exported.body.account.email === emails.user && exported.body.posts.length >= 1 && !JSON.stringify(exported.body).includes('password_hash'));
+
+    const goner = (await api('POST', '/auth/register', { name: 'E2E Goner', email: emails.made.replace('made', 'goner'), password: PW })).body;
+    const pg = track(await openPage({ token: goner.token }));
+    await pg.goto('/profile');
+    check('the profile shows Your data with download and delete', (await pg.has('Download my data')) && (await pg.has('Delete my account')));
+    await pg.click('Delete account');
+    await pg.type('#delete-password', 'wrong-password');
+    await pg.click('Permanently delete my account');
+    check('a wrong password is refused and keeps you signed in', await pg.waitFor(async () => pg.has('not correct'), 8000) && (await pg.path()) === '/profile');
+    await pg.type('#delete-password', PW);
+    await pg.click('Permanently delete my account');
+    check('deleting signs you out', await pg.waitFor(async () => (await pg.path()) === '/login', 8000));
+    check('and the account is gone', (await api('GET', '/auth/me', null, goner.token)).status === 401);
+    await pg.close();
+
+    const adminPg = track(await openPage({ token: adminToken }));
+    await adminPg.goto('/profile');
+    check("an admin's profile says it can't be deleted there", await adminPg.has("Admin accounts can't be deleted here"));
+    await adminPg.close();
   }
 } catch (e) {
   fail(e);

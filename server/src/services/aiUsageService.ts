@@ -1,7 +1,12 @@
 import db from '../db/connection';
 
+export type AiProvider = 'gemini' | 'groq';
+export type AiPurpose = 'captions' | 'tone';
+
 export type AiUsageRecord = {
   userId: number | null;
+  provider: AiProvider;
+  purpose: AiPurpose;
   model: string;
   status: 'success' | 'failed';
   promptTokens?: number;
@@ -16,6 +21,8 @@ export async function recordAiUsage(r: AiUsageRecord): Promise<void> {
   try {
     await db('ai_usage').insert({
       user_id: r.userId,
+      provider: r.provider,
+      purpose: r.purpose,
       model: r.model,
       status: r.status,
       prompt_tokens: r.promptTokens ?? 0,

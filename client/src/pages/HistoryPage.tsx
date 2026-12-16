@@ -8,6 +8,7 @@ import { PAGE_SIZE } from '../api/pagination';
 import LoadMore from '../components/ui/LoadMore';
 import PageShell from '../components/layout/PageShell';
 import Icon from '../components/ui/Icon';
+import { useBestTimes } from '../lib/useBestTimes';
 import DateTimePicker from '../components/ui/DateTimePicker';
 
 type Filter = 'all' | 'instagram' | 'facebook';
@@ -189,6 +190,8 @@ function PostEntry({ post, onDelete, onScheduled }: { post: Post; onDelete: (id:
   const [expanded, setExpanded] = useState(false);
   // Index of the caption whose schedule picker is open, if any.
   const [schedulingIndex, setSchedulingIndex] = useState<number | null>(null);
+  // Fetched only while the schedule box is open, not for every card in the list.
+  const bestTimes = useBestTimes(schedulingIndex !== null ? post.platform : null, post.brief_id);
   const [scheduledAt, setScheduledAt] = useState('');
   const [scheduling, setScheduling] = useState(false);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
@@ -251,7 +254,7 @@ function PostEntry({ post, onDelete, onScheduled }: { post: Post; onDelete: (id:
           {post.brief_name && (
             <span
               className="text-xs font-semibold px-2.5 py-1 rounded-full border border-blue-500/30 bg-blue-500/10 text-blue-300"
-              title="Brand voice this post was written for"
+              title="Business brief this post was written for"
             >
               {post.brief_name}
               {post.brief_tone && <span className="font-normal text-blue-300/70 capitalize"> · {post.brief_tone}</span>}
@@ -299,7 +302,7 @@ function PostEntry({ post, onDelete, onScheduled }: { post: Post; onDelete: (id:
             {schedulingIndex === i && (
               <div className="mt-3 ml-7 rounded-xl border border-white/8 bg-white/3 px-4 py-3">
                 <p className="text-xs font-bold text-gray-400 mb-2">Schedule on <span className="capitalize">{post.platform}</span></p>
-                <DateTimePicker value={scheduledAt} onChange={(v) => { setScheduledAt(v); setScheduleError(null); }} />
+                <DateTimePicker value={scheduledAt} onChange={(v) => { setScheduledAt(v); setScheduleError(null); }} bestTimes={bestTimes} />
                 <div className="mt-3 flex justify-end gap-2">
                   <button
                     onClick={() => handleSchedule(i)}

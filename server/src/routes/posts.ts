@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createPost, generatePosts, getPosts, getStats, deletePost } from '../controllers/postController';
+import { checkPostTone, getBestTimes, createPost, generatePosts, getPosts, getStats, deletePost } from '../controllers/postController';
 import { requireAuth } from '../middleware/auth';
 import { validateIdParam } from '../middleware/validateId';
 
@@ -12,7 +12,9 @@ router.use(requireAuth);
 
 router.post('/', createPost);
 router.post('/generate', generatePosts);
+router.post('/tone', checkPostTone);
 router.get('/stats', getStats);
+router.get('/best-times', getBestTimes);
 router.get('/', getPosts);
 router.delete('/:id', deletePost);
 

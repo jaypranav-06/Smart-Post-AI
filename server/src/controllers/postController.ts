@@ -4,6 +4,8 @@ import db from '../db/connection';
 import { AppError } from '../errors';
 import { pageInfo, paginationFields } from '../pagination';
 import { generateCaptions } from '../services/captionService';
+import { checkTone } from '../services/toneService';
+import { bestTimesFor } from '../services/bestTimeService';
 
 // Instagram captions are capped at 2,200 characters; Facebook posts can be much longer.
 const MAX_INSTAGRAM_CHARS = 2200;
@@ -82,6 +84,59 @@ export async function generatePosts(req: Request, res: Response, next: NextFunct
     }
     const variations = await generateCaptions(brief, data.platform, data.idea, { avoid: data.avoid, userId, image: data.image });
     res.json({ variations });
+  } catch (err) {
+    next(err);
+  }
+}
+
+const toneSchema = z.object({
+  brief_id: z.number().int().positive(),
+  platform: z.enum(['instagram', 'facebook']),
+  text: z.string().trim().min(1, 'Write or pick a caption first').max(MAX_POST_CHARS, `Posts can be at most ${MAX_POST_CHARS} characters`),
+});
+
+// Scores a draft against the brief's tone: a score out of 10, a verdict and short feedback. Nothing is saved.
+export async function checkPostTone(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const userId = req.user!.id;
+    const data = toneSchema.parse(req.body);
+    const brief = await db('business_briefs')
+      .where({ id: data.brief_id })
+      .andWhere((q) => q.where({ user_id: userId }).orWhere({ is_shared: true }))
+      .first();
+    if (!brief) {
+      res.status(404).json({ error: 'Business brief not found' });
+      return;
+    }
+    res.json({ tone: await checkTone(brief, data.platform, data.text, userId) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+const bestTimesSchema = z.object({
+  platform: z.enum(['instagram', 'facebook']),
+  brief_id: z.coerce.number().int().positive().optional(),
+});
+
+// Suggested weekly posting times for a platform, tuned to the brief's industry when one is given.
+export async function getBestTimes(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const userId = req.user!.id;
+    const { platform, brief_id } = bestTimesSchema.parse(req.query);
+    let industry: string | undefined;
+    if (brief_id) {
+      const brief = await db('business_briefs')
+        .where({ id: brief_id })
+        .andWhere((q) => q.where({ user_id: userId }).orWhere({ is_shared: true }))
+        .first('industry');
+      if (!brief) {
+        res.status(404).json({ error: 'Business brief not found' });
+        return;
+      }
+      industry = brief.industry;
+    }
+    res.json(bestTimesFor(platform, industry));
   } catch (err) {
     next(err);
   }

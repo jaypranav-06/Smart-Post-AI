@@ -1,5 +1,5 @@
 import { useState, useEffect, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { getBriefs, type BusinessBrief, type Platform } from '../api/brief';
 import { createPost, deletePost, generatePosts, type Post } from '../api/posts';
 import { schedulePost } from '../api/schedule';
@@ -7,6 +7,8 @@ import PageShell from '../components/layout/PageShell';
 import { apiErrorMessage } from '../lib/apiError';
 import Icon from '../components/ui/Icon';
 import DateTimePicker from '../components/ui/DateTimePicker';
+import ToneCheckPanel from '../components/ToneCheckPanel';
+import { useBestTimes } from '../lib/useBestTimes';
 import { resizeImage } from '../lib/resizeImage';
 
 const PLATFORM_OPTIONS: { value: Platform; label: string; desc: string; max: number }[] = [
@@ -61,6 +63,8 @@ export default function CreatePostPage() {
   // With both platforms on, the stricter (Instagram) limit applies so the text fits both.
   const limit = Math.min(...PLATFORM_OPTIONS.filter((o) => platforms.includes(o.value)).map((o) => o.max));
   // Instagram's caption style suits both platforms, so use it whenever Instagram is selected.
+  // Suggested times for the saved post's schedule box (Instagram's when saved to both).
+  const bestTimes = useBestTimes(saved ? saved[0].platform : null, saved ? saved[0].brief_id : null);
   const generationPlatform: Platform = platforms.includes('instagram') ? 'instagram' : 'facebook';
 
   function togglePlatform(value: Platform) {
@@ -146,17 +150,16 @@ export default function CreatePostPage() {
     }
   }
 
+  // Saving is only possible once captions have been generated and none are still on the way.
+  const canSave = !saving && generating === null && options.length > 0;
+
   async function handleSave(e: FormEvent) {
     e.preventDefault();
     if (!brief) return;
     setError(null);
     if (!text.trim()) {
       // Generated captions are not in the post until one is picked, which is easy to miss.
-      setError(
-        options.length > 0
-          ? 'Click one of the generated captions below to use it (you can edit it), then save.'
-          : 'Write something for the post first, or add a photo and generate captions.',
-      );
+      setError('Click one of the generated captions below to use it (you can edit it), then save.');
       return;
     }
     setSaving(true);
@@ -403,6 +406,10 @@ export default function CreatePostPage() {
         >
           {generating === 'new' ? 'Generating…' : options.length > 0 ? 'Start over with new captions' : 'Generate captions & hashtags'}
         </button>
+        <p className="-mt-3 text-[11px] text-gray-500">
+          Your brief, idea and photo are sent to Google Gemini (or Groq as backup) to write captions. Tone checks send your brief and the caption.{' '}
+          <Link to="/privacy" className="text-gray-400 underline hover:text-white">Privacy notice</Link>
+        </p>
 
         {options.length > 0 && (
           <div className="space-y-2">
@@ -422,6 +429,7 @@ export default function CreatePostPage() {
                     autoFocus
                     className="w-full bg-transparent text-sm text-white leading-relaxed resize-y focus:outline-none"
                   />
+                  {brief && <ToneCheckPanel briefId={brief.id} platform={generationPlatform} text={text} />}
                 </div>
               ) : (
                 <button
@@ -452,8 +460,9 @@ export default function CreatePostPage() {
 
         <button
           type="submit"
-          disabled={saving}
-          className="w-full rounded-lg py-3 text-sm font-semibold text-white transition-colors disabled:opacity-50 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500"
+          disabled={!canSave}
+          aria-describedby={canSave ? undefined : 'save-hint'}
+          className="w-full rounded-lg py-3 text-sm font-semibold text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-blue-600 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500"
         >
           {saving ? (
             <>
@@ -462,6 +471,11 @@ export default function CreatePostPage() {
             </>
           ) : 'Save post'}
         </button>
+        {!saving && !canSave && (
+          <p id="save-hint" className="text-xs text-gray-500 text-center -mt-3">
+            {generating !== null ? 'Waiting for captions…' : 'Generate captions first, then you can save.'}
+          </p>
+        )}
       </form>
 
       {/* Saved post */}
@@ -510,7 +524,7 @@ export default function CreatePostPage() {
             {!scheduled ? (
               <div className="rounded-xl border border-white/8 bg-white/3 px-4 py-3">
                 <p className="text-xs font-bold text-gray-400 mb-2">{saved.length > 1 ? 'Schedule on both platforms' : 'Schedule this post'}</p>
-                <DateTimePicker value={scheduledAt} onChange={(v) => { setScheduledAt(v); setScheduleError(null); }} />
+                <DateTimePicker value={scheduledAt} onChange={(v) => { setScheduledAt(v); setScheduleError(null); }} bestTimes={bestTimes} />
                 <div className="mt-3 flex justify-end gap-2">
                   <button
                     onClick={handleSchedule}

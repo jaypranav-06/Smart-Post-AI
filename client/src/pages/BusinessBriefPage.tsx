@@ -171,8 +171,8 @@ export default function BusinessBriefPage() {
 
   if (isLoading) {
     return (
-      <PageShell currentPage="Business Brief" back eyebrow="Setup" title="Your brief">
-        <div className="flex justify-center py-20" role="status" aria-label="Loading your brief">
+      <PageShell currentPage="Business Brief" back eyebrow="Setup" title="Your business brief">
+        <div className="flex justify-center py-20" role="status" aria-label="Loading your business brief">
           <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
         </div>
       </PageShell>
@@ -187,7 +187,7 @@ export default function BusinessBriefPage() {
       currentPage="Business Brief"
       back
       eyebrow="Setup"
-      title={existingBrief ? 'Update your brief' : 'Set up your brief'}
+      title={existingBrief ? 'Update your business brief' : 'Set up your business brief'}
       description="Tell us about your business. Your posts are saved under this brand."
     >
         {/* Brand Switcher / Multiple Briefs Selector */}

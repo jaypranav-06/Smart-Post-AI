@@ -32,7 +32,8 @@ export async function getStats(req: Request, res: Response, next: NextFunction):
   }
 }
 
-// Caption AI usage: all-time and today's totals, plus calls and tokens per day for the last 14 days.
+// AI usage (captions and tone checks): all-time and today's totals, calls per provider, and calls per day
+// (split by provider) for the last 14 days.
 async function aiUsageStats() {
   const totals = await db('ai_usage')
     .select(
@@ -50,13 +51,25 @@ async function aiUsageStats() {
     .select(
       db.raw("TO_CHAR(created_at, 'YYYY-MM-DD') as date"),
       db.raw('COUNT(*) as calls'),
+      db.raw("COUNT(*) FILTER (WHERE provider = 'gemini') as gemini"),
+      db.raw("COUNT(*) FILTER (WHERE provider = 'groq') as groq"),
       db.raw('COALESCE(SUM(total_tokens), 0) as tokens'),
     )
     .where('created_at', '>=', db.raw("NOW() - INTERVAL '14 days'"))
     .groupByRaw("TO_CHAR(created_at, 'YYYY-MM-DD')")
     .orderBy('date', 'asc');
 
+  // Calls per provider: Gemini answers first, Groq is the backup, so this shows how often the backup was needed.
+  const providers = await db('ai_usage')
+    .select('provider', db.raw('COUNT(*) as calls'), db.raw("COUNT(*) FILTER (WHERE status = 'failed') as failed"))
+    .groupBy('provider');
+  const byProvider = (['gemini', 'groq'] as const).map((provider) => {
+    const row = providers.find((r) => r.provider === provider);
+    return { provider, calls: Number(row?.calls ?? 0), failed: Number(row?.failed ?? 0) };
+  });
+
   return {
+    by_provider: byProvider,
     total_calls: Number(totals.calls),
     failed_calls: Number(totals.failed),
     total_tokens: Number(totals.tokens),
@@ -64,7 +77,13 @@ async function aiUsageStats() {
     tokens_today: Number(totals.tokens_today),
     avg_duration_ms: Math.round(Number(totals.avg_ms)),
     tracking_since: totals.since ? new Date(totals.since).toISOString() : null,
-    activity: daily.map((r) => ({ date: String(r.date), calls: Number(r.calls), tokens: Number(r.tokens) })),
+    activity: daily.map((r) => ({
+      date: String(r.date),
+      calls: Number(r.calls),
+      gemini: Number(r.gemini),
+      groq: Number(r.groq),
+      tokens: Number(r.tokens),
+    })),
   };
 }
 

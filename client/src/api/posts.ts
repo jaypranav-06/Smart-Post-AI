@@ -56,3 +56,23 @@ export async function generatePosts(payload: {
   const res = await apiClient.post<{ variations: string[] }>('/posts/generate', payload);
   return res.data.variations;
 }
+
+export type ToneCheck = {
+  score: number;
+  verdict: 'On tone' | 'Close' | 'Off tone';
+  feedback: string[];
+};
+
+// Scores a draft against the brand's tone. Nothing is saved.
+export async function checkTone(payload: { brief_id: number; platform: Platform; text: string }): Promise<ToneCheck> {
+  const res = await apiClient.post<{ tone: ToneCheck }>('/posts/tone', payload);
+  return res.data.tone;
+}
+
+// day: 0 = Sunday ... 6 = Saturday; time: "HH:MM", local to the person posting.
+export type BestTimes = { windows: { day: number; time: string }[]; reason: string };
+
+export async function getBestTimes(params: { platform: Platform; brief_id?: number }): Promise<BestTimes> {
+  const res = await apiClient.get<BestTimes>('/posts/best-times', { params });
+  return res.data;
+}
