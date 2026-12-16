@@ -55,7 +55,8 @@ function quickPicks(now: Date): { label: string; date: Date }[] {
 }
 
 // The next `count` dates that fall in the suggested weekly windows, soonest first.
-// HOW IT WORKS - Next three best times: look at the next 7 days and pick the 3 soonest suggested times.
+// Best time post
+// Look at the next 7 days and pick the 3 soonest suggested times.
 function nextBestTimes(best: BestTimes, now: Date, count = 3): Date[] {
   const found: Date[] = [];
   for (let offset = 0; offset < 8; offset++) {

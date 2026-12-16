@@ -38,6 +38,8 @@ async function findEditableBrief(req: Request, id: string | string[]) {
   return undefined;
 }
 
+// Business brief save
+// Saves a new business brief (name, industry, audience, tone) for this user.
 export async function createBrief(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const userId = req.user!.id;
@@ -57,6 +59,8 @@ export async function createBrief(req: Request, res: Response, next: NextFunctio
   }
 }
 
+// Brief sharing
+// Returns the user's own briefs plus any brief an admin has shared with everyone.
 export async function getBriefs(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const userId = req.user!.id;
@@ -73,6 +77,8 @@ export async function getBriefs(req: Request, res: Response, next: NextFunction)
   }
 }
 
+// Business brief edit
+// Updates a brief. Only the owner can edit it; shared briefs only by admins.
 export async function updateBrief(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { id } = req.params;

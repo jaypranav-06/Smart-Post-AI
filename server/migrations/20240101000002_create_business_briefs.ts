@@ -4,7 +4,8 @@ export async function up(knex: Knex): Promise<void> {
   // Create the enum type first — PostgreSQL requires this before the column can use it
   await knex.raw(`CREATE TYPE preferred_tone AS ENUM ('formal', 'casual', 'question-based')`);
 
-  // HOW IT WORKS - Business brief table: one row per business (name, industry, audience, tone).
+  // Business brief table
+  // One row per business (name, industry, audience, tone).
   await knex.schema.createTable('business_briefs', (table) => {
     table.increments('id').primary();
     table.integer('user_id').notNullable().references('id').inTable('users').onDelete('CASCADE');

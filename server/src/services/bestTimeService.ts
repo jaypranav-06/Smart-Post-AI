@@ -22,7 +22,8 @@ const PLATFORM_DEFAULTS: Record<Platform, BestTimes> = {
   },
 };
 
-// HOW IT WORKS - Best times table: fixed posting times for each industry. These are rules of thumb, not AI.
+// Best time table
+// Fixed posting times for each industry. These are rules of thumb, not AI.
 const BY_INDUSTRY: Record<string, BestTimes> = {
   'Food & Beverage': {
     windows: [...w([TUE, WED, THU, FRI], '11:00'), ...w([THU, FRI], '17:00'), ...w([SAT], '10:00')],
@@ -58,7 +59,8 @@ const BY_INDUSTRY: Record<string, BestTimes> = {
   },
 };
 
-// HOW IT WORKS - Pick best times: use the industry's times, or the platform default if the industry is 'Other'.
+// Best time pick
+// Use the industry's times, or the platform default if the industry is 'Other'.
 export function bestTimesFor(platform: Platform, industry?: string | null): BestTimes {
   return (industry && BY_INDUSTRY[industry]) || PLATFORM_DEFAULTS[platform];
 }

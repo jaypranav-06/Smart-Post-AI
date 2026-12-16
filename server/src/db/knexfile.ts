@@ -18,7 +18,8 @@ const databaseUrl = cleanConnectionString(process.env.DATABASE_URL);
 // Knex is chosen over node-pg-migrate because it provides both a migration
 // runner and a query builder, meaning we don't need a separate ORM for
 // simple queries in later sprints.
-// HOW IT WORKS - Database settings: where PostgreSQL is (DATABASE_URL) and where the migration files are.
+// Database settings
+// Where PostgreSQL is (DATABASE_URL) and where the migration files are.
 const config: { [key: string]: Knex.Config } = {
   development: {
     client: 'pg',

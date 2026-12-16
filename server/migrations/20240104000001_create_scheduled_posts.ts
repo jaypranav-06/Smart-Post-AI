@@ -1,7 +1,8 @@
 import type { Knex } from 'knex';
 
 export async function up(knex: Knex): Promise<void> {
-  // HOW IT WORKS - Scheduled posts table: which post goes out, on which platform, and when.
+  // Scheduled posts table
+  // Which post goes out, on which platform, and when.
   await knex.schema.createTable('scheduled_posts', (table) => {
     table.increments('id').primary();
     table.integer('user_id').notNullable().references('id').inTable('users').onDelete('CASCADE');

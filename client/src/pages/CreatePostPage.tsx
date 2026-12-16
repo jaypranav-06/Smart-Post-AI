@@ -86,7 +86,8 @@ export default function CreatePostPage() {
     setConfirmingDiscard(false);
   }
 
-  // HOW IT WORKS - Generate button: sends the brief, idea and photo to the server and shows the captions that come back.
+  // Generate button
+  // Sends the brief, idea and photo to the server and shows the captions that come back.
   async function handleGenerate(mode: 'new' | 'more') {
     if (!brief) return;
     setError(null);
@@ -154,7 +155,8 @@ export default function CreatePostPage() {
   // Saving is only possible once captions have been generated and none are still on the way.
   const canSave = !saving && generating === null && options.length > 0;
 
-  // HOW IT WORKS - Save post: saves the chosen caption for each selected platform.
+  // Save post button
+  // Saves the chosen caption for each selected platform.
   async function handleSave(e: FormEvent) {
     e.preventDefault();
     if (!brief) return;

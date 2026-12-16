@@ -55,7 +55,8 @@ export async function createPost(req: Request, res: Response, next: NextFunction
   }
 }
 
-// HOW IT WORKS - Input limits: idea up to 500 characters, photo up to about 3 MB, at most 12 caption options.
+// Input limit
+// Idea up to 500 characters, photo up to about 3 MB, at most 12 caption options.
 const generateSchema = z.object({
   brief_id: z.number().int().positive(),
   platform: z.enum(['instagram', 'facebook']),
@@ -71,7 +72,8 @@ const generateSchema = z.object({
 });
 
 // Drafts caption variants (with hashtags) for the user to pick from and edit. Nothing is saved here.
-// HOW IT WORKS - Generate captions: load the brief, ask the AI for 3 captions, send them back to the browser.
+// Caption generate
+// Load the brief, ask the AI for 3 captions, send them back to the browser.
 export async function generatePosts(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const userId = req.user!.id;
@@ -150,7 +152,8 @@ const listSchema = z.object({
   brief_id: z.coerce.number().int().positive().optional(),
 });
 
-// HOW IT WORKS - Only your own data: every query is filtered by the logged-in user's id.
+// Own data only
+// Every query is filtered by the logged-in user's id.
 export async function getPosts(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const userId = req.user!.id;

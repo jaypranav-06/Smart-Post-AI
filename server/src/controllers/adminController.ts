@@ -5,6 +5,8 @@ import db from '../db/connection';
 import { emailField, nameField, passwordField } from '../validation';
 import { escapeLike, pageInfo, paginationFields } from '../pagination';
 
+// Admin stats
+// Counts users, posts, scheduled and published posts, and AI calls for the admin dashboard.
 export async function getStats(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const [{ count: totalUsers }] = await db('users').count('id as count');
@@ -92,6 +94,8 @@ const listUsersSchema = z.object({
   q: z.string().trim().max(100, 'q must be at most 100 characters').optional(),
 });
 
+// Admin users list
+// Lists users for the admin, with search and pages.
 export async function getUsers(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { limit, offset, q } = listUsersSchema.parse(req.query);
@@ -149,6 +153,8 @@ const createUserSchema = z.object({
   role: z.enum(['user', 'admin']).default('user'),
 });
 
+// Admin add user
+// Lets an admin create a new account.
 export async function createUser(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { name, email, password, role } = createUserSchema.parse(req.body);
@@ -217,6 +223,8 @@ export async function updateUser(req: Request, res: Response, next: NextFunction
   }
 }
 
+// Admin delete user
+// Lets an admin delete an account (not their own).
 export async function deleteUser(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { id } = req.params;

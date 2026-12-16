@@ -47,7 +47,8 @@ const loginSchema = z.object({
 });
 
 function signToken(user: SafeUser): string {
-  // HOW IT WORKS - Login token: a JWT that holds the user's id and role and lasts 7 days.
+  // Token create
+  // A JWT that holds the user's id and role and lasts 7 days.
   return jwt.sign(
     { id: user.id, name: user.name, email: user.email, role: user.role },
     process.env.JWT_SECRET as string,
@@ -55,7 +56,8 @@ function signToken(user: SafeUser): string {
   );
 }
 
-// HOW IT WORKS - Sign up: check the details, hash the password with bcrypt, save the user, return a login token.
+// Account sign up
+// Check the details, hash the password with bcrypt, save the user, return a login token.
 export async function register(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { name, email, password } = registerSchema.parse(req.body);
@@ -66,7 +68,8 @@ export async function register(req: Request, res: Response, next: NextFunction):
       return;
     }
 
-    // HOW IT WORKS - Password hashing: bcrypt turns the password into a hash. The real password is never saved.
+    // Password bcrypt
+    // Bcrypt turns the password into a hash. The real password is never saved.
     // 12 salt rounds — balance between security and response time on modest hardware
     const password_hash = await bcrypt.hash(password, 12);
 
@@ -81,7 +84,8 @@ export async function register(req: Request, res: Response, next: NextFunction):
   }
 }
 
-// HOW IT WORKS - Login: find the user by email, compare the password with the saved hash, return a token.
+// Login check
+// Find the user by email, compare the password with the saved hash, return a token.
 export async function login(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { email, password } = loginSchema.parse(req.body);
@@ -153,7 +157,8 @@ const forgotPasswordSchema = z.object({
   email: emailField('Invalid email address'),
 });
 
-// HOW IT WORKS - Forgot password: makes a reset link. Email is not set up yet, so in development the link is printed in the server log.
+// Password reset link
+// Makes a reset link. Email is not set up yet, so in development the link is printed in the server log.
 export async function forgotPassword(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { email } = forgotPasswordSchema.parse(req.body);
@@ -207,6 +212,8 @@ const resetPasswordSchema = z.object({
   password: passwordField,
 });
 
+// Password reset save
+// Checks the reset link is valid and not expired, then saves the new password as a hash.
 export async function resetPassword(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { token, password } = resetPasswordSchema.parse(req.body);

@@ -76,7 +76,8 @@ export function authRateLimitMax(): number {
   return process.env.NODE_ENV === 'production' ? AUTH_MAX_PRODUCTION : AUTH_MAX_DEVELOPMENT;
 }
 
-// HOW IT WORKS - Login rate limit: at most 30 tries per 15 minutes per IP address (in production).
+// Login rate limit
+// At most 30 tries per 15 minutes per IP address (in production).
 // This stops someone guessing passwords.
 export const authRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,

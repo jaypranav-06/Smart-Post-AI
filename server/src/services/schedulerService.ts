@@ -21,7 +21,8 @@ let schedulerTimer: NodeJS.Timeout | null = null;
 let isProcessing = false;
 
 // One scheduler pass: publish every pending post whose time has come.
-// HOW IT WORKS - Scheduler: find posts whose time has come and publish them. Failed posts are retried up to 3 times.
+// Scheduler post
+// Find posts whose time has come and publish them. Failed posts are retried up to 3 times.
 export async function processDuePosts(): Promise<void> {
   // A slow pass must not overlap the next tick, or the same post could be published twice.
   if (isProcessing) return;
@@ -93,7 +94,8 @@ async function recordFailedAttempt(sp: DuePost, err: unknown): Promise<void> {
   }
 }
 
-// HOW IT WORKS - Scheduler timer: runs the scheduler every 60 seconds.
+// Scheduler timer
+// Runs the scheduler every 60 seconds.
 export function startScheduler(): void {
   if (schedulerTimer) return;
 

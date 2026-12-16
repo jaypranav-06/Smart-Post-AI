@@ -10,6 +10,8 @@ const createSchema = z.object({
   scheduled_at: z.string().datetime({ message: 'scheduled_at must be a valid ISO 8601 datetime' }),
 });
 
+// Schedule time
+// Saves a post with the date and time it should go out. The time must be in the future.
 export async function createScheduledPost(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const userId = req.user!.id;
@@ -92,6 +94,8 @@ const updateSchema = z.object({
 });
 
 // Moves a still-pending scheduled post to a new future time.
+// Reschedule post
+// Moves a scheduled post to a new date and time.
 export async function updateScheduledPost(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const userId = req.user!.id;
@@ -125,6 +129,8 @@ export async function updateScheduledPost(req: Request, res: Response, next: Nex
   }
 }
 
+// Cancel schedule
+// Cancels a post that has not gone out yet.
 export async function deleteScheduledPost(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const userId = req.user!.id;

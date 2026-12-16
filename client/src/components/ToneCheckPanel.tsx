@@ -12,7 +12,8 @@ const VERDICT_STYLE: Record<ToneCheck['verdict'], { text: string; icon: 'check-c
 
 // "Check tone" for the caption being edited: a score out of 10, a verdict and feedback, from one AI call made
 // only when asked. The result belongs to the exact text checked, so it disappears as soon as the text changes.
-// HOW IT WORKS - Check tone button: asks the server for a tone score and shows it. Editing the caption clears the score.
+// Tone check button
+// Asks the server for a tone score and shows it. Editing the caption clears the score.
 export default function ToneCheckPanel({ briefId, platform, text }: { briefId: number; platform: Platform; text: string }) {
   const [result, setResult] = useState<{ text: string; tone: ToneCheck } | null>(null);
   const [checking, setChecking] = useState(false);

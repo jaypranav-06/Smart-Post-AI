@@ -15,7 +15,8 @@ export type Platform = 'instagram' | 'facebook';
 
 // Instagram and Facebook show markdown as typed, so emphasis the AI adds anyway (**bold**, *italic*, __bold__,
 // "# heading") would appear as stray symbols. Hashtags (#tag), lone asterisks ("5 * 3") and snake_case stay.
-// HOW IT WORKS - Remove markdown: takes out *stars* and **bold** the AI may add, because Instagram shows them as typed.
+// Remove markdown
+// Takes out *stars* and **bold** the AI may add, because Instagram shows them as typed.
 export function stripMarkdown(text: string): string {
   return text
     .replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, '$1')
@@ -37,7 +38,8 @@ export type CaptionOptions = {
 export const captionLimit = (platform: Platform) => (platform === 'instagram' ? 2200 : 5000);
 
 // The business details every prompt shares.
-// HOW IT WORKS - Business brief in the prompt: the brief is turned into lines of text and added to every AI request.
+// Brief in prompt
+// The brief is turned into lines of text and added to every AI request.
 // The AI remembers nothing, so it gets the brief every time.
 export function briefLines(brief: CaptionBrief): string[] {
   return [
@@ -62,7 +64,8 @@ export async function generateCaptions(
     ? 'Instagram: emoji-friendly, punchy, end with 5-8 relevant hashtags.'
     : 'Facebook: conversational, slightly longer, end with 2-3 relevant hashtags.';
 
-  // HOW IT WORKS - Caption prompt: the rules sent to the AI (brief, platform style, length, no made-up facts, reply as JSON).
+  // Caption prompt
+  // The rules sent to the AI (brief, platform style, length, no made-up facts, reply as JSON).
   const system = [
     'You write social media captions for small businesses.',
     ...briefLines(brief),
@@ -83,7 +86,8 @@ export async function generateCaptions(
   return askAi(
     { system, user, image, purpose: 'captions', userId },
     (text) => {
-      // HOW IT WORKS - Check the AI reply: it must be a JSON list of captions, or it counts as a failure.
+      // Check AI reply
+      // It must be a JSON list of captions, or it counts as a failure.
       const parsed = extractJson(text, 'array');
       const captions = (Array.isArray(parsed) ? parsed : [])
         .filter((c): c is string => typeof c === 'string' && c.trim().length > 0)

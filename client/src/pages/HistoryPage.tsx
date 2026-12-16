@@ -19,6 +19,8 @@ function formatDateTime(iso: string): string {
   return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
+// History page
+// Shows every saved post, with filters by platform and brand.
 export default function HistoryPage() {
   const navigate = useNavigate();
 
@@ -91,6 +93,8 @@ export default function HistoryPage() {
     void fetchPosts(filter, brand, posts.length);
   }
 
+  // Delete post button
+  // Deletes a saved post after the user confirms.
   async function handleDelete(id: number) {
     setActionError(null);
     try {
