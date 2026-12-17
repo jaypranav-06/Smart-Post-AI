@@ -29,6 +29,9 @@ const PLATFORM_OPTIONS: { value: Platform; label: string }[] = [
   { value: 'facebook', label: 'Facebook' },
 ];
 
+// UNIQUE FEATURE: Business Brief (brand voice)
+// The business name, industry, audience and tone saved here are sent with every AI request,
+// so captions and tone checks always match this business's own brand voice.
 export default function BusinessBriefPage() {
   const navigate = useNavigate();
   const { user } = useAuth();

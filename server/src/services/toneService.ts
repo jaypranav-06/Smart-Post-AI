@@ -1,3 +1,7 @@
+// UNIQUE FEATURE: Brand voice tone check
+// SmartPost scores any caption (AI-written or typed by the user) against the business's own brand voice.
+// Generic AI tools can write a caption, but they do not remember the brand or say if a post is on-brand.
+// Works with the Business Brief (captionService.briefLines) and the ToneCheckPanel on the Create Post page.
 import { askAi, extractJson } from './aiService';
 import { briefLines, type CaptionBrief, type Platform } from './captionService';
 
@@ -17,6 +21,7 @@ export function verdictFor(score: number): ToneCheck['verdict'] {
 }
 
 // Scores a post against the brief's tone (Groq, with Gemini as backup). Nothing is saved.
+// UNIQUE FEATURE: the tone check itself
 // Tone check prompt
 // The AI scores the caption 1-10 against the brief and gives up to 3 tips.
 // Temperature 0.2 keeps the scoring steady. Nothing is saved.

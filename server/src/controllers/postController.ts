@@ -62,8 +62,10 @@ const generateSchema = z.object({
   platform: z.enum(['instagram', 'facebook']),
   idea: z.string().trim().max(500, 'Idea must be at most 500 characters').optional().default(''),
   // Captions already on screen; new suggestions are asked to differ from these.
+  // UNIQUE 3: "More options" that don't repeat (up to 12 captions)
   avoid: z.array(z.string().max(5000)).max(12, 'You already have the maximum number of options').optional().default([]),
   // Optional photo for the post, already resized in the browser. About 3 MB of base64 is ~2.2 MB of image.
+  // UNIQUE 4: Captions from a photo (only JPEG, PNG or WebP, max ~3 MB)
   image: z
     .string()
     .max(3_000_000, 'Image is too large. Please use a smaller photo.')
@@ -100,6 +102,7 @@ const toneSchema = z.object({
 });
 
 // Scores a draft against the brief's tone: a score out of 10, a verdict and short feedback. Nothing is saved.
+// UNIQUE FEATURE: tone check endpoint (POST /api/posts/tone)
 export async function checkPostTone(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const userId = req.user!.id;

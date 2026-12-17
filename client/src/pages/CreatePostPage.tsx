@@ -99,6 +99,7 @@ export default function CreatePostPage() {
         brief_id: brief.id,
         platform: generationPlatform,
         idea,
+        // UNIQUE 3: "More options" sends the captions already shown, so the new ones are different
         avoid: mode === 'more' ? options : [],
         image: image ?? undefined,
       });
@@ -116,6 +117,8 @@ export default function CreatePostPage() {
     }
   }
 
+  // UNIQUE 4: Captions from a photo
+  // The chosen photo is resized in the browser, then sent with the request so the AI writes captions about it.
   async function handleImage(file: File | undefined) {
     if (!file) return;
     setImageError(null);

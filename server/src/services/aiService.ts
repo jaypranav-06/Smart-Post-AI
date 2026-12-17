@@ -19,6 +19,7 @@ type Reply = { text: string; usage: Usage };
 const TIMEOUT_MS = 30000;
 
 const geminiModel = () => process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+// UNIQUE 4: Captions from a photo use a vision model (qwen) that can see images; text-only requests use gpt-oss
 const groqModel = (image: boolean) =>
   image ? process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b' : process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 
@@ -91,6 +92,7 @@ async function callGroq(apiKey: string, req: AiRequest): Promise<Reply> {
         { role: 'system', content: req.system },
         {
           role: 'user',
+          // UNIQUE 4: the photo is sent to the AI together with the text
           content: image ? [{ type: 'text', text: req.user }, { type: 'image_url', image_url: { url: req.image } }] : req.user,
         },
       ],

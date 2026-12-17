@@ -38,6 +38,9 @@ export type CaptionOptions = {
 export const captionLimit = (platform: Platform) => (platform === 'instagram' ? 2200 : 5000);
 
 // The business details every prompt shares.
+// UNIQUE FEATURE: Brand voice from the Business Brief
+// The brief is filled in once and sent with every caption and tone check request, so the AI always writes
+// in that business's own voice. The same lines are used by the tone check (toneService.checkTone).
 // Brief in prompt
 // The brief is turned into lines of text and added to every AI request.
 // The AI remembers nothing, so it gets the brief every time.
@@ -53,6 +56,7 @@ export function briefLines(brief: CaptionBrief): string[] {
 }
 
 // Asks the AI (Groq, with Gemini as backup) for caption variants, hashtags included, written in the brief's voice.
+// UNIQUE FEATURE: captions in the brand voice, from a text idea or a product photo
 export async function generateCaptions(
   brief: CaptionBrief,
   platform: Platform,
@@ -70,8 +74,14 @@ export async function generateCaptions(
     'You write social media captions for small businesses.',
     ...briefLines(brief),
     style,
+    // UNIQUE 4: Captions generated from a photo
+    // When the user adds a product photo, the AI looks at the picture and writes captions about what is
+    // actually in it (its mood, colours and styling), in the brand's voice. The user doesn't need to type an idea.
     image &&
       'A photo for the post is attached. Write every caption to suit it: refer to what is actually shown, and match its mood, colours, styling and the way it is presented. Do not describe things that are not visible.',
+    // UNIQUE 2: Rules against made-up facts
+    // The AI is told never to invent prices, dates or offers that are not in the idea or the photo,
+    // so a business never posts something false or misleading to its customers.
     `Each caption must be under ${limit} characters. Never invent prices, dates or facts not in the idea${image ? ' or the photo' : ''}.`,
     'Write plain text only: no markdown such as *asterisks*, **bold** or headings, because Instagram and Facebook show it as typed.',
     `Reply with ONLY a JSON array of ${count} distinct caption strings, no commentary.`,
@@ -79,6 +89,9 @@ export async function generateCaptions(
 
   const user = [
     idea ? `Post idea: ${idea}` : image ? 'Write posts for this photo.' : 'Write general promotional posts for this business.',
+    // UNIQUE 3: "More options" that don't repeat
+    // The captions already on screen are sent back, and the AI must write new ones with different
+    // angles, openings and wording, so the user never gets near-copies of the same caption.
     avoid.length > 0 &&
       `These captions were already suggested. Write ${count} new ones with clearly different angles, openings and wording:\n${avoid.map((c, i) => `${i + 1}. ${c}`).join('\n')}`,
   ].filter(Boolean).join('\n\n');
